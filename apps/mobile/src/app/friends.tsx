@@ -131,7 +131,7 @@ export default function Friends() {
                 trackColor={{ true: colors.brand, false: colors.line }}
                 thumbColor={colors.card}
               />
-              <Text style={styles.inspoLabel}>Show inspo</Text>
+              <Text style={styles.inspoLabel}>Show inspo?</Text>
               {inspoOn && (
                 <>
                   <TextInput
@@ -158,10 +158,7 @@ export default function Friends() {
                 trackColor={{ true: colors.brand, false: colors.line }}
                 thumbColor={colors.card}
               />
-              <Text style={styles.inspoLabel}>Public</Text>
-              <Text style={styles.muted} numberOfLines={1}>
-                {isPublic ? 'Anyone can join through Play now' : 'Only people with the code'}
-              </Text>
+              <Text style={styles.inspoLabel}>Public drawing?</Text>
             </View>
             <Button label={busy === 'start' ? 'Starting...' : 'Start drawing'} onPress={start} disabled={!!busy} />
             {error?.where === 'start' && <Text style={styles.error}>{error.message}</Text>}

@@ -27,7 +27,7 @@ const INTROS = {
       'Every artist draws on their own phone, whenever they’re free.',
       'You draw first, right away. Share the invite code while you draw. Friends join any time and take the next spot.',
       'Each artist only sees a sliver of the strip above theirs. When the last one folds, everyone gets the whole page.',
-      'Turn on Public to let anyone join through Play now.',
+      'Turn on Public drawing to let anyone join through Play now. Otherwise only people with the code can.',
       'Everyone in the same room? Use Pass around.',
       'Be kind: no hateful, sexual or violent drawings or names. Anyone in a drawing can report it.',
     ],
