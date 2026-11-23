@@ -35,8 +35,12 @@ installed apps without a new build or a Play review. Phones pick the update up t
 the app opens.
 
 ```bash
-npx eas-cli@latest update --channel production --message "What changed"
+EXPO_PUBLIC_API_URL=https://madpix-api.fly.dev npx eas-cli@latest update \
+  --channel production --environment production --platform android --message "What changed"
 ```
+
+Keep the `EXPO_PUBLIC_API_URL=` part: with `--environment`, EAS skips `.env`, and without the
+URL the update points the app at `localhost` and breaks Send around.
 
 Updates only reach builds with the same `runtimeVersion` (in `app.json`). Bump it, and make a
 new build, whenever native code changes: a new library with native code, a new permission, or
