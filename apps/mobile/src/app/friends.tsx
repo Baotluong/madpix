@@ -12,6 +12,7 @@ import { randomPrompt } from '@/game/prompts';
 import { useGameStore } from '@/game/store';
 import { type DrawingView } from '@/remote/api';
 import { confirm, notify } from '@/lib/confirm';
+import { openNotificationSettings, pushSupported } from '@/remote/push';
 import { api, deleteMyData, ensurePlayer, usePlayer } from '@/remote/session';
 import { statusLine } from '@/remote/to-game';
 import { colors } from '@/theme';
@@ -204,7 +205,12 @@ export default function Friends() {
         <Text style={styles.rulesLine}>
           By playing you agree to the rules: be kind, no hateful, sexual or violent drawings or names.
         </Text>
-        <LegalLinks extra={session ? [{ label: 'Delete my online data', onPress: deleteData }] : []} />
+        <LegalLinks
+          extra={[
+            ...(pushSupported ? [{ label: 'Notifications', onPress: openNotificationSettings }] : []),
+            ...(session ? [{ label: 'Delete my online data', onPress: deleteData }] : []),
+          ]}
+        />
       </ScrollView>
     </SafeAreaView>
   );

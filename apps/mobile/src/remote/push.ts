@@ -3,7 +3,7 @@ import Constants, { ExecutionEnvironment } from 'expo-constants';
 import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
 import { AndroidImportance } from 'expo-notifications';
-import { Platform } from 'react-native';
+import { Linking, Platform } from 'react-native';
 
 import { setPushToken, usePlayer } from './session';
 
@@ -65,4 +65,23 @@ export async function enablePush({ ask }: { ask: boolean }) {
   } catch (e) {
     console.warn('Could not set up notifications', e);
   }
+}
+
+/**
+ * Opens the phone's notification settings for MadPix, where people turn notifications on or off.
+ * Falls back to the app's settings page if the phone won't open the notification page itself.
+ */
+export async function openNotificationSettings() {
+  const pkg = Constants.expoConfig?.android?.package;
+  if (Platform.OS === 'android' && pkg) {
+    try {
+      await Linking.sendIntent('android.settings.APP_NOTIFICATION_SETTINGS', [
+        { key: 'android.provider.extra.APP_PACKAGE', value: pkg },
+      ]);
+      return;
+    } catch {
+      // Older or unusual phones: the app settings page has a Notifications row too.
+    }
+  }
+  await Linking.openSettings();
 }
