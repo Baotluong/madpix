@@ -24,7 +24,7 @@ Needs JDK 21. Gradle comes with the project.
    gets a push. If their spot isn't taken yet, the drawing waits until someone joins.
 5. After the last strip, everyone gets a push and `GET /drawings/{id}` returns all strips.
 
-The next artist only ever receives the **sliver**: the bottom 10% of the strip above,
+The next artist only ever receives the **sliver**: the bottom 15% of the strip above,
 with strokes cut at the band's edge on the server (`drawing/Sliver.kt`). The full strip
 never reaches their phone.
 
