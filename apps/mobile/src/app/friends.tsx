@@ -133,25 +133,25 @@ export default function Friends() {
                 thumbColor={colors.card}
               />
               <Text style={styles.inspoLabel}>Show inspo?</Text>
-              {inspoOn && (
-                <>
-                  <TextInput
-                    style={[styles.input, styles.inspo]}
-                    value={prompt}
-                    onChangeText={setPrompt}
-                    maxLength={30}
-                    placeholder="Type your own"
-                    placeholderTextColor={colors.muted}
-                    autoCapitalize="none"
-                  />
-                  <DieButton
-                    label="Random inspo word"
-                    background={colors.bg}
-                    onPress={() => setPrompt(randomPrompt(prompt))}
-                  />
-                </>
-              )}
             </View>
+            {inspoOn && (
+              <View style={styles.row}>
+                <TextInput
+                  style={[styles.input, styles.inspo]}
+                  value={prompt}
+                  onChangeText={setPrompt}
+                  maxLength={30}
+                  placeholder="Type your own"
+                  placeholderTextColor={colors.muted}
+                  autoCapitalize="none"
+                />
+                <DieButton
+                  label="Random inspo word"
+                  background={colors.bg}
+                  onPress={() => setPrompt(randomPrompt(prompt))}
+                />
+              </View>
+            )}
             <View style={styles.row}>
               <Switch
                 value={isPublic}
@@ -191,7 +191,7 @@ export default function Friends() {
         {(active.length > 0 || loading || error?.where === 'list') && (
           <View style={styles.listBlock}>
             <View style={styles.row}>
-              <Text style={styles.title}>Your drawings</Text>
+              <Text style={styles.title}>Your open drawings</Text>
               {loading && <ActivityIndicator color={colors.brand} />}
             </View>
             {error?.where === 'list' && <Text style={styles.error}>{error.message}</Text>}
