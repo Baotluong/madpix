@@ -162,6 +162,15 @@ class DrawingService(
         drawings.insertBlock(me.id, target.playerId, clock.instant())
     }
 
+    /** Undoes [block]: the artist in [position] can share public drawings and rematches with me again. */
+    @Transactional
+    fun unblock(me: Player, id: String, position: Int) {
+        val seats = drawings.seats(id)
+        if (seats.none { it.playerId == me.id }) notFound("No such drawing")
+        val target = seats.find { it.position == position } ?: notFound("Nobody is in that spot")
+        drawings.deleteBlock(me.id, target.playerId)
+    }
+
     /**
      * Takes away turns that ran past [turnTimeout] in public drawings and rematches. The spot
      * opens up again (with an invite code), later artists move up, and a drawing left empty is
@@ -183,7 +192,8 @@ class DrawingService(
     fun list(me: Player): List<DrawingView> {
         val rows = drawings.findForPlayer(me.id, limit = 100)
         val seatsByDrawing = drawings.seats(rows.map { it.id }).groupBy { it.drawingId }
-        return rows.map { view(it, seatsByDrawing[it.id].orEmpty(), me, withStrokes = false) }
+        val blocked = drawings.blockedBy(me.id)
+        return rows.map { view(it, seatsByDrawing[it.id].orEmpty(), me, withStrokes = false, blocked = blocked) }
     }
 
     fun get(me: Player, id: String): DrawingView {
@@ -320,7 +330,13 @@ class DrawingService(
         }
     }
 
-    private fun view(d: DrawingRow, seats: List<SeatRow>, me: Player, withStrokes: Boolean = true): DrawingView {
+    private fun view(
+        d: DrawingRow,
+        seats: List<SeatRow>,
+        me: Player,
+        withStrokes: Boolean = true,
+        blocked: Set<String> = drawings.blockedBy(me.id),
+    ): DrawingView {
         val mine = seats.first { it.playerId == me.id }
         val turn = seats.count { it.submittedAt != null }
         val finished = d.finishedAt != null
@@ -344,6 +360,7 @@ class DrawingService(
                     joined = seat != null,
                     done = seat?.submittedAt != null,
                     isMe = seat?.playerId == me.id,
+                    blockedByMe = seat != null && seat.playerId in blocked,
                 )
             },
             myPosition = mine.position,

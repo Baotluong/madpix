@@ -10,6 +10,8 @@ data class ArtistView(
     /** Has folded their strip. */
     val done: Boolean,
     val isMe: Boolean,
+    /** I blocked this artist, so the app offers Unblock instead of Block. Never says who blocked me. */
+    val blockedByMe: Boolean,
 )
 
 /** A drawing as one player sees it. Only ever holds what that player is allowed to see. */

@@ -120,6 +120,7 @@ export const api = {
     return done;
   },
   block: (id: string, position: number) => authed<null>('POST', `/drawings/${id}/block`, { position }),
+  unblock: (id: string, position: number) => authed<null>('POST', `/drawings/${id}/unblock`, { position }),
   join: (code: string) => authed<DrawingView>('POST', '/drawings/join', { code }),
   submitStrip: (id: string, strokes: Stroke[]) =>
     authed<DrawingView>('POST', `/drawings/${id}/strip`, { strokes }),

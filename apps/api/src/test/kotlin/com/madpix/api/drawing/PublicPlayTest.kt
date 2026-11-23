@@ -162,6 +162,34 @@ class PublicPlayTest(
     }
 
     @Test
+    fun `unblocking puts an artist back in my public drawings`() {
+        val ann = newPlayer("Ann")
+        val dan = newPlayer("Dan")
+        val shared = create(ann, artists = 3, public = true)
+        fold(ann, shared)
+        assertEquals(shared, playNow(dan)["id"].asString())
+
+        call(dan, POST, "/drawings/$shared/block", mapOf("position" to 0)).andExpect { status { isNoContent() } }
+        val blocked = call(dan, GET, "/drawings/$shared").json()["artists"]
+        assertTrue(blocked[0]["blockedByMe"].asBoolean(), "Dan sees he blocked Ann")
+        assertFalse(blocked[1]["blockedByMe"].asBoolean())
+        // Ann is never told.
+        assertFalse(call(ann, GET, "/drawings/$shared").json()["artists"][1]["blockedByMe"].asBoolean())
+
+        call(dan, POST, "/drawings/$shared/unblock", mapOf("position" to 0)).andExpect { status { isNoContent() } }
+        assertFalse(call(dan, GET, "/drawings/$shared").json()["artists"][0]["blockedByMe"].asBoolean())
+        fold(dan, shared) // Otherwise Play now sends Dan back to his untouched turn here.
+        val annsNext = create(ann, artists = 2, public = true)
+        fold(ann, annsNext)
+        assertEquals(annsNext, playNow(dan)["id"].asString())
+
+        // Unblocking someone I never blocked is fine; a drawing I'm not in isn't.
+        call(dan, POST, "/drawings/$shared/unblock", mapOf("position" to 0)).andExpect { status { isNoContent() } }
+        call(newPlayer("Eve"), POST, "/drawings/$shared/unblock", mapOf("position" to 0))
+            .andExpect { status { isNotFound() } }
+    }
+
+    @Test
     fun `a turn that runs past 12 hours opens the spot for someone else`() {
         val ann = newPlayer("Ann")
         val ben = newPlayer("Ben")

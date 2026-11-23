@@ -149,7 +149,7 @@ export default function RemoteScreen() {
         <View style={styles.row}>
           <Button label="Report" variant="ghost" onPress={() => reportDrawing(id)} style={{ flex: 1 }} />
           <View style={{ flex: 1 }}>
-            <BlockButton drawingId={id} artists={view.artists} />
+            <BlockButton drawingId={id} artists={view.artists} onChange={load} />
           </View>
         </View>
       </RevealView>
@@ -248,7 +248,7 @@ export default function RemoteScreen() {
           <Button label="Refresh" variant="ghost" onPress={load} />
           {view.myStrip && <MyStripButton strokes={view.myStrip} unitsH={view.stripH} />}
           <Button label="Report" variant="ghost" onPress={() => reportDrawing(id)} />
-          <BlockButton drawingId={id} artists={view.artists} />
+          <BlockButton drawingId={id} artists={view.artists} onChange={load} />
         </View>
       </ScrollView>
     </SafeAreaView>

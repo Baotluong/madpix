@@ -58,6 +58,11 @@ class DrawingController(private val service: DrawingService) {
     fun block(@CurrentPlayer me: Player, @PathVariable id: String, @Valid @RequestBody body: BlockRequest) =
         service.block(me, id, body.position)
 
+    @PostMapping("/drawings/{id}/unblock")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun unblock(@CurrentPlayer me: Player, @PathVariable id: String, @Valid @RequestBody body: BlockRequest) =
+        service.unblock(me, id, body.position)
+
     @GetMapping("/drawings")
     fun list(@CurrentPlayer me: Player) = service.list(me)
 

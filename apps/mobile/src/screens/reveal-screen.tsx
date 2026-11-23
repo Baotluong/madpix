@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
 
+import { GalleryBlockButton } from '@/components/block-button';
 import { Button } from '@/components/button';
 import { ShareImageButton } from '@/components/share-image-button';
 import { randomPrompt } from '@/game/prompts';
@@ -59,6 +60,7 @@ export default function RevealScreen() {
         <Button label="Home" variant="ghost" onPress={() => goHome()} style={{ flex: 1 }} />
         {!animate && <Button label="Delete" variant="ghost" onPress={remove} style={{ flex: 1 }} />}
       </View>
+      {game.remote && !animate && <GalleryBlockButton drawingId={game.id} />}
     </RevealView>
   );
 }

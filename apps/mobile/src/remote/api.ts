@@ -39,6 +39,8 @@ export type ArtistView = {
   joined: boolean;
   done: boolean;
   isMe: boolean;
+  /** I blocked this artist. Missing from APIs older than the Unblock button. */
+  blockedByMe?: boolean;
 };
 
 export type DrawingView = {

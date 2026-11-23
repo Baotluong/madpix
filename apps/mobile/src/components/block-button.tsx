@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text } from 'react-native';
 
 import { Button } from '@/components/button';
@@ -9,35 +9,59 @@ import { colors } from '@/theme';
 
 /**
  * Block another artist in this drawing: you're never put in a public drawing or a rematch with
- * them again. With more than one other artist, asks which one first.
+ * them again. Someone already blocked gets Unblock instead. With more than one other artist, asks
+ * which one first. [onChange] reloads the drawing so the button shows the new state.
  */
-export function BlockButton({ drawingId, artists }: { drawingId: string; artists: ArtistView[] }) {
+export function BlockButton({
+  drawingId,
+  artists,
+  onChange,
+}: {
+  drawingId: string;
+  artists: ArtistView[];
+  onChange?: () => void;
+}) {
   const others = artists.filter((a) => a.joined && !a.isMe && a.name !== 'Deleted artist');
   const [choosing, setChoosing] = useState(false);
   if (others.length === 0) return null;
+  const allBlocked = others.every((a) => a.blockedByMe);
+  const someBlocked = others.some((a) => a.blockedByMe);
 
-  const block = async (a: ArtistView) => {
+  const toggle = async (a: ArtistView) => {
     setChoosing(false);
-    const ok = await confirm(
-      `Block ${a.name}?`,
-      'You won’t be put in public drawings or rematches with them again. They aren’t told.',
-      'Block',
-    );
+    const unblocking = !!a.blockedByMe;
+    const ok = unblocking
+      ? await confirm(
+          `Unblock ${a.name}?`,
+          'You can be put in public drawings and rematches with them again.',
+          'Unblock',
+        )
+      : await confirm(
+          `Block ${a.name}?`,
+          'You won’t be put in public drawings or rematches with them again. They aren’t told.',
+          'Block',
+        );
     if (!ok) return;
     try {
-      await api.block(drawingId, a.position);
-      notify('Blocked', `You won’t draw with ${a.name} again.`);
+      if (unblocking) {
+        await api.unblock(drawingId, a.position);
+        notify('Unblocked', `You can draw with ${a.name} again.`);
+      } else {
+        await api.block(drawingId, a.position);
+        notify('Blocked', `You won’t draw with ${a.name} again. You can unblock them here.`);
+      }
+      onChange?.();
     } catch (e) {
-      notify('Couldn’t block', e instanceof Error ? e.message : String(e));
+      notify(unblocking ? 'Couldn’t unblock' : 'Couldn’t block', e instanceof Error ? e.message : String(e));
     }
   };
 
   return (
     <>
       <Button
-        label="Block"
+        label={allBlocked ? 'Unblock' : 'Block'}
         variant="ghost"
-        onPress={() => (others.length === 1 ? block(others[0]) : setChoosing(true))}
+        onPress={() => (others.length === 1 ? toggle(others[0]) : setChoosing(true))}
       />
       <Modal
         visible={choosing}
@@ -47,9 +71,14 @@ export function BlockButton({ drawingId, artists }: { drawingId: string; artists
         onRequestClose={() => setChoosing(false)}>
         <Pressable style={styles.backdrop} onPress={() => setChoosing(false)}>
           <Pressable style={styles.card} onPress={() => {}}>
-            <Text style={styles.title}>Block which artist?</Text>
+            <Text style={styles.title}>{someBlocked ? 'Block or unblock?' : 'Block which artist?'}</Text>
             {others.map((a) => (
-              <Button key={a.position} label={a.name ?? ''} variant="secondary" onPress={() => block(a)} />
+              <Button
+                key={a.position}
+                label={a.blockedByMe ? `Unblock ${a.name}` : (a.name ?? '')}
+                variant="secondary"
+                onPress={() => toggle(a)}
+              />
             ))}
             <Button label="Cancel" variant="ghost" onPress={() => setChoosing(false)} />
           </Pressable>
@@ -57,6 +86,23 @@ export function BlockButton({ drawingId, artists }: { drawingId: string; artists
       </Modal>
     </>
   );
+}
+
+/**
+ * Block or Unblock for an online drawing saved in the gallery, which keeps only names. Loads who's
+ * in it from the API; shows nothing when offline or when the drawing is gone.
+ */
+export function GalleryBlockButton({ drawingId }: { drawingId: string }) {
+  const [artists, setArtists] = useState<ArtistView[] | null>(null);
+  const load = useCallback(() => {
+    api
+      .drawing(drawingId)
+      .then((v) => setArtists(v.artists))
+      .catch(() => setArtists(null));
+  }, [drawingId]);
+  useEffect(load, [load]);
+  if (!artists) return null;
+  return <BlockButton drawingId={drawingId} artists={artists} onChange={load} />;
 }
 
 const styles = StyleSheet.create({

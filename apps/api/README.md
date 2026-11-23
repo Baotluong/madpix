@@ -41,6 +41,7 @@ never reaches their phone.
 | `POST` | `/drawings/{id}/strip` | Fold my strip: `{ strokes }` |
 | `POST` | `/drawings/{id}/report` | Flag a drawing I'm in (`{ reason }` optional); logged as a warning |
 | `POST` | `/drawings/{id}/block` | Never share a public drawing or rematch with the artist at `{ position }` again |
+| `POST` | `/drawings/{id}/unblock` | Undo a block on the artist at `{ position }` |
 | `POST` | `/drawings/{id}/rematch` | "Draw again": one new private drawing with the same artists, asker first |
 | `GET` | `/invites/{code}` | Peek at a drawing before joining |
 | `GET` | `/healthz` | Health check |

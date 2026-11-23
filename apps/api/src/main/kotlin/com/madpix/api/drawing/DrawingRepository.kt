@@ -268,6 +268,15 @@ class DrawingRepository(private val jdbc: JdbcClient) {
             .update()
     }
 
+    fun deleteBlock(blockerId: String, blockedId: String) {
+        jdbc.sql("DELETE FROM blocks WHERE blocker_id = ? AND blocked_id = ?").params(blockerId, blockedId).update()
+    }
+
+    /** Everyone [playerId] blocked (not those who blocked them). */
+    fun blockedBy(playerId: String): Set<String> =
+        jdbc.sql("SELECT blocked_id FROM blocks WHERE blocker_id = ?").param(playerId)
+            .query(String::class.java).list().filterNotNull().toSet()
+
     /** Everyone [playerId] blocked or was blocked by. */
     fun blockedEitherWay(playerId: String): Set<String> =
         jdbc.sql(
