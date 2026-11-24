@@ -96,9 +96,10 @@ class ReactionsTest(
         awaitPushes(2) // "the drawing is done" to Ann and Ben
         pushes.sent.clear()
 
-        // Ann spams: stored capped, and counted as one person per emoji.
+        // Ann spams: stored capped, and counted as one person. Her 😂 is under half her 🔥, so it's a
+        // 🔥 vote.
         val annSees = react(ann, id, mapOf("🔥" to 50, "😂" to 2)).andExpect { status { isOk() } }.json()
-        assertEquals(listOf("🔥" to 1, "😂" to 1), annSees["counts"].items().map { it["emoji"].asString() to it["people"].asInt() })
+        assertEquals(listOf("🔥" to 1), annSees["counts"].items().map { it["emoji"].asString() to it["people"].asInt() })
         assertTrue(annSees["counts"].items().all { it["mine"].asBoolean() })
 
         // Ben and Cat each get one push about it; more taps from Ann don't send more.
@@ -130,13 +131,13 @@ class ReactionsTest(
         // Everyone sees the same chips; the replay has each person's mix, up to 5 each.
         val catView = call(cat, GET, "/drawings/$id").json()
         assertEquals(
-            listOf("🔥" to 2, "😂" to 1, "🤔" to 1, "💩" to 1),
+            listOf("🔥" to 2, "🤔" to 1, "💩" to 1),
             catView["reactions"]["counts"].items().map { it["emoji"].asString() to it["people"].asInt() },
         )
         assertEquals(5 + 2 + 3, catView["replay"].size())
         // Lists carry the chips but not the replay.
         val listed = call(cat, GET, "/drawings").json().single()
-        assertEquals(4, listed["reactions"]["counts"].size())
+        assertEquals(3, listed["reactions"]["counts"].size())
         assertTrue(listed["replay"].isNull)
     }
 
@@ -233,12 +234,17 @@ class ReactionsTest(
     fun `a person's reaction is their top two emojis, and everyone weighs the same`() {
         fun r(p: String, e: String, taps: Int) = ReactionRow("d", p, e, taps, Instant.EPOCH)
         // Ann's third emoji doesn't count; Ben used one emoji, so it gets both his points.
-        val rows = listOf(r("ann", "🔥", 9), r("ann", "🤔", 4), r("ann", "😂", 1), r("ben", "💩", 2))
+        val rows = listOf(r("ann", "🔥", 9), r("ann", "🤔", 5), r("ann", "😂", 1), r("ben", "💩", 2))
         assertEquals(listOf("🔥", "🤔"), topTwo(rows.filter { it.playerId == "ann" }))
         assertEquals(mapOf("🔥" to 1, "🤔" to 1, "💩" to 2), scoreOf(rows))
         val chips = ReactionSummary.of(rows, "ann", emptySet()).counts
         assertEquals(listOf("🔥" to 1, "🤔" to 1, "💩" to 1), chips.map { it.emoji to it.people })
         assertTrue(chips.filter { it.emoji != "💩" }.all { it.mine })
+
+        // A top emoji with more than twice the second's taps counts alone: 100 🔥 and a stray 💩 is 🔥.
+        assertEquals(listOf("🔥"), topTwo(listOf(r("dan", "🔥", 30), r("dan", "💩", 1))))
+        assertEquals(mapOf("🔥" to 2), scoreOf(listOf(r("dan", "🔥", 30), r("dan", "💩", 1))))
+        assertEquals(listOf("🔥", "💩"), topTwo(listOf(r("dan", "🔥", 2), r("dan", "💩", 1))), "exactly twice is still mixed")
 
         // A three-way tie picks two, and always the same two.
         val tied = listOf(r("cat", "🔥", 3), r("cat", "😂", 3), r("cat", "👏", 3))

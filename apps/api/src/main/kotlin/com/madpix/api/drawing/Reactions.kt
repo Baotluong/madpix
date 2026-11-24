@@ -16,6 +16,12 @@ object Reactions {
     /** The most taps one request can add per emoji (the app sends a batch every second or so). */
     const val MAX_BATCH = 100
 
+    /**
+     * A top emoji with more than this many times the taps of the second counts alone (both
+     * votes): 100 🔥 and one stray 💩 is a 🔥 vote, not a mixed one.
+     */
+    const val DOMINANT_RATIO = 2.0
+
     /** How many floating emojis each person adds to the replay, at most. */
     const val REPLAY_PER_PERSON = 5
 
@@ -33,15 +39,18 @@ data class ReactionRow(
 )
 
 /**
- * A person's reaction is their top two emojis by taps (or just one, if that's all they used), so
- * mixed feelings count but everyone weighs the same. Ties are broken by a pick that looks random
- * but never changes for that person and emoji (the app breaks them the same way), so chips don't
- * shuffle between loads.
+ * A person's reaction is their top two emojis by taps, so mixed feelings count but everyone
+ * weighs the same. It's just the top one when that's all they used, or when it has more than
+ * [Reactions.DOMINANT_RATIO] times the taps of the second. Ties are broken by a pick that looks
+ * random but never changes for that person and emoji (the app breaks them the same way), so chips
+ * don't shuffle between loads.
  */
-fun topTwo(mine: List<ReactionRow>): List<String> =
-    mine.sortedWith(compareByDescending<ReactionRow> { it.taps }.thenBy { tieBreak(it.playerId, it.emoji) })
+fun topTwo(mine: List<ReactionRow>): List<String> {
+    val top = mine.sortedWith(compareByDescending<ReactionRow> { it.taps }.thenBy { tieBreak(it.playerId, it.emoji) })
         .take(2)
-        .map { it.emoji }
+    val dominant = top.size == 2 && top[0].taps > Reactions.DOMINANT_RATIO * top[1].taps
+    return (if (dominant) top.take(1) else top).map { it.emoji }
+}
 
 /** Java's String.hashCode, which the app repeats exactly (see tieBreak in reactions.tsx). */
 fun tieBreak(playerId: String, emoji: String): Int = (playerId + emoji).hashCode()

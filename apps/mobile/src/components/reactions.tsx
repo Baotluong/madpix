@@ -102,12 +102,22 @@ function tieBreak(playerId: string, emoji: string) {
   return h;
 }
 
-/** My reaction: my top two emojis by taps (see topTwo in the API's Reactions.kt). */
+/** A top emoji with more than this many times the second's taps counts alone (Reactions.DOMINANT_RATIO). */
+const DOMINANT_RATIO = 2;
+/** The API stores at most this many taps per person per emoji (Reactions.MAX_TAPS). */
+const MAX_TAPS = 30;
+
+/**
+ * My reaction: my top two emojis by taps, or just the top one when it's all I used or has more
+ * than twice the taps of the second (see topTwo in the API's Reactions.kt).
+ */
 function topTwo(taps: Record<string, number>, playerId: string) {
-  return Object.entries(taps)
+  const top = Object.entries(taps)
+    .map(([e, n]) => [e, Math.min(n, MAX_TAPS)] as const)
     .sort((a, b) => b[1] - a[1] || tieBreak(playerId, a[0]) - tieBreak(playerId, b[0]))
-    .slice(0, 2)
-    .map(([e]) => e);
+    .slice(0, 2);
+  const dominant = top.length === 2 && top[0][1] > DOMINANT_RATIO * top[1][1];
+  return (dominant ? top.slice(0, 1) : top).map(([e]) => e);
 }
 
 /** [chips] with my reaction swapped for [top]: what they'll be once my taps reach the API. */
