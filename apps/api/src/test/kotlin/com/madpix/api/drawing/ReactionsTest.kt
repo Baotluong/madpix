@@ -96,8 +96,8 @@ class ReactionsTest(
         awaitPushes(2) // "the drawing is done" to Ann and Ben
         pushes.sent.clear()
 
-        // Ann spams: stored capped, and counted as one person. Her 😂 is under half her 🔥, so it's a
-        // 🔥 vote.
+        // Ann spams: stored capped, and counted as one person. Her 🔥 has more than three times her 😂,
+        // so it's a 🔥 vote.
         val annSees = react(ann, id, mapOf("🔥" to 50, "😂" to 2)).andExpect { status { isOk() } }.json()
         assertEquals(listOf("🔥" to 1), annSees["counts"].items().map { it["emoji"].asString() to it["people"].asInt() })
         assertTrue(annSees["counts"].items().all { it["mine"].asBoolean() })
@@ -241,10 +241,11 @@ class ReactionsTest(
         assertEquals(listOf("🔥" to 1, "🤔" to 1, "💩" to 1), chips.map { it.emoji to it.people })
         assertTrue(chips.filter { it.emoji != "💩" }.all { it.mine })
 
-        // A top emoji with more than twice the second's taps counts alone: 100 🔥 and a stray 💩 is 🔥.
+        // A top emoji with more than three times the second's taps counts alone: 100 🔥 and a stray 💩 is 🔥.
         assertEquals(listOf("🔥"), topTwo(listOf(r("dan", "🔥", 30), r("dan", "💩", 1))))
         assertEquals(mapOf("🔥" to 2), scoreOf(listOf(r("dan", "🔥", 30), r("dan", "💩", 1))))
-        assertEquals(listOf("🔥", "💩"), topTwo(listOf(r("dan", "🔥", 2), r("dan", "💩", 1))), "exactly twice is still mixed")
+        assertEquals(listOf("🔥", "💩"), topTwo(listOf(r("dan", "🔥", 3), r("dan", "💩", 1))), "exactly 3x is still mixed")
+        assertEquals(listOf("🔥"), topTwo(listOf(r("dan", "🔥", 4), r("dan", "💩", 1))))
 
         // A three-way tie picks two, and always the same two.
         val tied = listOf(r("cat", "🔥", 3), r("cat", "😂", 3), r("cat", "👏", 3))

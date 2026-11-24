@@ -103,13 +103,13 @@ function tieBreak(playerId: string, emoji: string) {
 }
 
 /** A top emoji with more than this many times the second's taps counts alone (Reactions.DOMINANT_RATIO). */
-const DOMINANT_RATIO = 2;
+const DOMINANT_RATIO = 3;
 /** The API stores at most this many taps per person per emoji (Reactions.MAX_TAPS). */
 const MAX_TAPS = 30;
 
 /**
  * My reaction: my top two emojis by taps, or just the top one when it's all I used or has more
- * than twice the taps of the second (see topTwo in the API's Reactions.kt).
+ * than three times the taps of the second (see topTwo in the API's Reactions.kt).
  */
 function topTwo(taps: Record<string, number>, playerId: string) {
   const top = Object.entries(taps)

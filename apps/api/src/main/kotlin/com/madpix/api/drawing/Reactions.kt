@@ -18,9 +18,9 @@ object Reactions {
 
     /**
      * A top emoji with more than this many times the taps of the second counts alone (both
-     * votes): 100 🔥 and one stray 💩 is a 🔥 vote, not a mixed one.
+     * votes): 100 🔥 and one stray 💩 is a 🔥 vote, but 3 🔥 and 1 💩 is still mixed.
      */
-    const val DOMINANT_RATIO = 2.0
+    const val DOMINANT_RATIO = 3.0
 
     /** How many floating emojis each person adds to the replay, at most. */
     const val REPLAY_PER_PERSON = 5

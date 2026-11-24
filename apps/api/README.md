@@ -110,8 +110,8 @@ drawing deserves to rank too.
 - The app sends taps in batches. Each player's taps per emoji are capped at 30
   (`Reactions.MAX_TAPS`), so spamming is fun but can't inflate anything.
 - A person's reaction is their **top two** emojis by taps, so mixed feelings count. It's just the
-  top one if that's all they used, or if it has more than twice the taps of the second
-  (`Reactions.DOMINANT_RATIO`): 100 🔥 and a stray 💩 is a 🔥 vote. Ties go to a pick that looks
+  top one if that's all they used, or if it has more than three times the taps of the second
+  (`Reactions.DOMINANT_RATIO`): 100 🔥 and a stray 💩 is a 🔥 vote, 3 🔥 and 1 💩 is mixed. Ties go to a pick that looks
   random but never changes.
 - Chips count **people**, not taps: `🔥 3` means 🔥 is in three players' top two.
 - For ranking later, `scoreOf` gives every person 2 points: one to each of their top two, or both
