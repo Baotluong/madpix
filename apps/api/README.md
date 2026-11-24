@@ -109,7 +109,12 @@ drawing deserves to rank too.
 
 - The app sends taps in batches. Each player's taps per emoji are capped at 30
   (`Reactions.MAX_TAPS`), so spamming is fun but can't inflate anything.
-- Chips count **people**, not taps: `🔥 3` means three players used 🔥.
+- A person's reaction is their **top two** emojis by taps (just one if that's all they used), so
+  mixed feelings count. Ties go to a pick that looks random but never changes.
+- Chips count **people**, not taps: `🔥 3` means 🔥 is in three players' top two.
+- For ranking later, `scoreOf` gives every person 2 points: one to each of their top two, or both
+  to their only one. See the roadmap: leaderboards will be recounted on a schedule and stored,
+  never computed on load.
 - Each player reacts in one go: taps are taken for 10 minutes after their first one
   (`madpix.reaction-window`), then `409`. The app hides the buttons once you leave the drawing.
 - Opening a drawing returns a `replay` for the app's replay button: up to 5 emojis per person, in

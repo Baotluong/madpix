@@ -4,7 +4,8 @@
 
 - **Reactions:** six emojis under every finished online drawing, each with its own meaning
   (🔥 great, 🥰 love it, 😂 funny, 👏 impressive, 🤔 confusing, 💩 bad). Tap as much as you like;
-  each tap floats up the screen. Chips show how many people used each one.
+  each tap floats up the screen. Your reaction is your top two emojis, so mixed feelings count but
+  everyone weighs the same. Chips show how many people picked each one.
 - **One visit to react:** spam as much as you like, but once you leave a drawing you've reacted
   to, the buttons are gone and "You reacted 🔥😂" takes their place. Nothing ever asks again.
 - **Reaction replay:** opening a drawing floats up what's new since you last opened it (the first

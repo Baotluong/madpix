@@ -236,7 +236,7 @@ class DrawingService(
         batch.forEach { (emoji, n) -> drawings.addTaps(id, me.id, emoji, n, now) }
         if (first) {
             val tell = drawings.claimReactionPushes(id, me.id, now - reactionPushCooldown, now)
-            val emoji = batch.maxBy { it.value }.key
+            val emoji = topTwo(drawings.reactions(listOf(id)).filter { it.playerId == me.id }).first()
             if (tell.isNotEmpty()) events.publishEvent(ArtistReacted(id, tell, me.name, emoji))
         }
         return ReactionSummary.of(drawings.reactions(listOf(id)), me.id, seats.map { it.playerId }.toSet())

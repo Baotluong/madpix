@@ -23,7 +23,15 @@ What's planned after the current release, roughly in order. Ideas, not promises.
 1. **Player icons.** Cute little critters, picked from a small set.
 2. **Best-of gallery.** A place to see other people's finished drawings. Open questions: keeping
    lewd drawings out (only public drawings, only after a delay with no reports, maybe admin
-   approval at first) and finding the "best" (likes from players, ranked by recent likes).
+   approval at first) and finding the "best".
+   - **Ranking:** reactions already keep a score: every person is worth 2 points, split across
+     their top two emojis (2 to one emoji if they used only one), artists included. All emojis
+     count the same for now; weights can come later (a gloriously bad drawing should rank too).
+   - **Precompute it.** Counting every reaction on every drawing on each load won't scale.
+     Favor availability: a scheduled job recounts every few minutes and stores the leaderboard
+     (and each drawing's chips) in its own table, and the app only ever reads that stored copy.
+     A slightly stale leaderboard is fine; a slow or failing one isn't.
+   - Drawings you're not in: chips only, no automatic emoji storm (▶ replays on demand).
 
 ## Paused
 

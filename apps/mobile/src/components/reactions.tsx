@@ -5,7 +5,7 @@ import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from '
 
 import { markReactionsSeen, openedAt } from '@/game/store';
 import { ApiError, type ReactionCount, type ReactionSummary } from '@/remote/api';
-import { api } from '@/remote/session';
+import { api, usePlayer } from '@/remote/session';
 import { colors } from '@/theme';
 
 /** The reactions, each with its own meaning. They all count the same (a gloriously bad drawing ranks too). */
@@ -93,6 +93,36 @@ function Floater({ p, w, h }: { p: Particle; w: number; h: number }) {
 /** Taps wait this long and go to the server together, so spamming costs a request or two. */
 const FLUSH_MS = 1200;
 
+/** The API's tie-break (Java's String.hashCode of player id + emoji), so ties land the same way here. */
+function tieBreak(playerId: string, emoji: string) {
+  let h = 0;
+  for (const ch of playerId + emoji) {
+    for (let i = 0; i < ch.length; i++) h = (Math.imul(31, h) + ch.charCodeAt(i)) | 0;
+  }
+  return h;
+}
+
+/** My reaction: my top two emojis by taps (see topTwo in the API's Reactions.kt). */
+function topTwo(taps: Record<string, number>, playerId: string) {
+  return Object.entries(taps)
+    .sort((a, b) => b[1] - a[1] || tieBreak(playerId, a[0]) - tieBreak(playerId, b[0]))
+    .slice(0, 2)
+    .map(([e]) => e);
+}
+
+/** [chips] with my reaction swapped for [top]: what they'll be once my taps reach the API. */
+function withMine(chips: ReactionCount[], top: string[]) {
+  const others = chips
+    .map((c) => (c.mine ? { ...c, people: c.people - 1, mine: false } : c))
+    .filter((c) => c.people > 0);
+  for (const e of top) {
+    const c = others.find((x) => x.emoji === e);
+    if (c) Object.assign(c, { people: c.people + 1, mine: true });
+    else others.push({ emoji: e, people: 1, mine: true });
+  }
+  return others.sort((a, b) => EMOJIS.indexOf(a.emoji) - EMOJIS.indexOf(b.emoji));
+}
+
 /** Floats [emojis] up in random order, spread over up to 3 seconds. Returns a way to stop it. */
 function storm(emojis: string[], delay: number) {
   const spread = Math.min(3000, emojis.length * 120);
@@ -106,7 +136,8 @@ function storm(emojis: string[], delay: number) {
 /**
  * The chips and, if I haven't reacted yet, a row of emoji buttons for a finished online drawing.
  *
- * - Every tap floats an emoji up; taps go to the API in batches.
+ * - Every tap floats an emoji up; taps go to the API in batches. My reaction is my top two
+ *   emojis by taps (mixed feelings count, everyone weighs the same); the rest only float.
  * - Each player reacts in one visit: once I leave a drawing I've reacted to, the buttons are gone
  *   for good and "You reacted 🔥😂" takes their place. (The API also stops taking taps 10 minutes
  *   after the first one.)
@@ -126,7 +157,10 @@ export function ReactionBar({
   replayNew?: string[] | null;
   replayDelay?: number;
 }) {
+  const playerId = usePlayer().session?.player.id ?? '';
   const [chips, setChips] = useState<ReactionCount[]>(summary?.counts ?? []);
+  /** My taps this visit: my top two of them are my reaction, shown before the API has them. */
+  const [myTaps, setMyTaps] = useState<Record<string, number>>({});
   const pending = useRef<Record<string, number>>({});
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Fresh chips from the server (the drawing reloaded) replace mine.
@@ -186,25 +220,19 @@ export function ReactionBar({
     floatEmoji(emoji);
     pending.current[emoji] = (pending.current[emoji] ?? 0) + 1;
     if (!timer.current) timer.current = setTimeout(flush, FLUSH_MS);
-    // Show my reaction right away: one more person, unless I'd already used this emoji.
-    setChips((cs) => {
-      const c = cs.find((x) => x.emoji === emoji);
-      if (c?.mine) return cs;
-      const next = c
-        ? cs.map((x) => (x.emoji === emoji ? { ...x, people: x.people + 1, mine: true } : x))
-        : [...cs, { emoji, people: 1, mine: true }];
-      return next.sort((a, b) => EMOJIS.indexOf(a.emoji) - EMOJIS.indexOf(b.emoji));
-    });
+    setMyTaps((t) => ({ ...t, [emoji]: (t[emoji] ?? 0) + 1 }));
   };
 
-  const mine = chips.filter((c) => c.mine).map((c) => c.emoji);
+  // My reaction shows right away and follows my tapping: tap 😂 more than 🔥 and it moves.
+  const shown = Object.keys(myTaps).length ? withMine(chips, topTwo(myTaps, playerId)) : chips;
+  const mine = shown.filter((c) => c.mine).map((c) => c.emoji);
   const showButtons = canReact && !closed;
 
   return (
     <View style={styles.bar}>
-      {chips.length > 0 && (
+      {shown.length > 0 && (
         <View style={styles.chipRow}>
-          <ReactionChips chips={chips} />
+          <ReactionChips chips={shown} />
           {!!replay?.length && (
             <Pressable
               accessibilityRole="button"

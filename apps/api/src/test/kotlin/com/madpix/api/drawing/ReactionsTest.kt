@@ -230,6 +230,24 @@ class ReactionsTest(
     }
 
     @Test
+    fun `a person's reaction is their top two emojis, and everyone weighs the same`() {
+        fun r(p: String, e: String, taps: Int) = ReactionRow("d", p, e, taps, Instant.EPOCH)
+        // Ann's third emoji doesn't count; Ben used one emoji, so it gets both his points.
+        val rows = listOf(r("ann", "🔥", 9), r("ann", "🤔", 4), r("ann", "😂", 1), r("ben", "💩", 2))
+        assertEquals(listOf("🔥", "🤔"), topTwo(rows.filter { it.playerId == "ann" }))
+        assertEquals(mapOf("🔥" to 1, "🤔" to 1, "💩" to 2), scoreOf(rows))
+        val chips = ReactionSummary.of(rows, "ann", emptySet()).counts
+        assertEquals(listOf("🔥" to 1, "🤔" to 1, "💩" to 1), chips.map { it.emoji to it.people })
+        assertTrue(chips.filter { it.emoji != "💩" }.all { it.mine })
+
+        // A three-way tie picks two, and always the same two.
+        val tied = listOf(r("cat", "🔥", 3), r("cat", "😂", 3), r("cat", "👏", 3))
+        val pick = topTwo(tied)
+        assertEquals(2, pick.size)
+        repeat(5) { assertEquals(pick, topTwo(tied.shuffled())) }
+    }
+
+    @Test
     fun `the replay gives each person up to five, in their own mix`() {
         fun r(p: String, e: String, taps: Int) = ReactionRow("d", p, e, taps, Instant.EPOCH)
         val replay = replayOf(listOf(r("ann", "🔥", 30), r("ann", "😂", 2), r("ben", "💩", 1)))

@@ -32,7 +32,34 @@ data class ReactionRow(
     val updatedAt: Instant = createdAt,
 )
 
-/** One chip: how many people reacted with [emoji], and whether I'm one of them. */
+/**
+ * A person's reaction is their top two emojis by taps (or just one, if that's all they used), so
+ * mixed feelings count but everyone weighs the same. Ties are broken by a pick that looks random
+ * but never changes for that person and emoji (the app breaks them the same way), so chips don't
+ * shuffle between loads.
+ */
+fun topTwo(mine: List<ReactionRow>): List<String> =
+    mine.sortedWith(compareByDescending<ReactionRow> { it.taps }.thenBy { tieBreak(it.playerId, it.emoji) })
+        .take(2)
+        .map { it.emoji }
+
+/** Java's String.hashCode, which the app repeats exactly (see tieBreak in reactions.tsx). */
+fun tieBreak(playerId: String, emoji: String): Int = (playerId + emoji).hashCode()
+
+/**
+ * Points per emoji for ranking: every person is worth 2, one to each of their top two, or both to
+ * their only one. All emojis count the same for now.
+ */
+fun scoreOf(rows: List<ReactionRow>): Map<String, Int> {
+    val points = mutableMapOf<String, Int>()
+    rows.groupBy { it.playerId }.values.forEach { mine ->
+        val top = topTwo(mine)
+        top.forEach { points.merge(it, if (top.size == 1) 2 else 1, Int::plus) }
+    }
+    return points
+}
+
+/** One chip: how many people have [emoji] in their top two, and whether I'm one of them. */
 data class ReactionCount(val emoji: String, val people: Int, val mine: Boolean)
 
 /** A drawing's reactions as one player sees them. */
@@ -43,8 +70,9 @@ data class ReactionSummary(
 ) {
     companion object {
         fun of(rows: List<ReactionRow>, me: String, artistIds: Set<String>): ReactionSummary {
+            val tops = rows.groupBy { it.playerId }.mapValues { (_, mine) -> topTwo(mine) }
             val counts = Reactions.EMOJIS.mapNotNull { e ->
-                val who = rows.filter { it.emoji == e }.map { it.playerId }.toSet()
+                val who = tops.filterValues { e in it }.keys
                 if (who.isEmpty()) null else ReactionCount(e, who.size, me in who)
             }
             val artistsReactedAt = rows.filter { it.playerId != me && it.playerId in artistIds }
