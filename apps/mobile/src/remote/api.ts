@@ -70,6 +70,19 @@ export type DrawingView = {
   rematchOf: string | null;
   createdAt: string;
   finishedAt: string | null;
+  /** Only once finished. Missing from APIs older than reactions. */
+  reactions?: ReactionSummary | null;
+  /** Only once finished, and not in lists: the emojis to float up when it opens. */
+  replay?: string[] | null;
+};
+
+/** One chip: how many people reacted with [emoji], and whether I'm one of them. */
+export type ReactionCount = { emoji: string; people: number; mine: boolean };
+
+export type ReactionSummary = {
+  counts: ReactionCount[];
+  /** The latest first reaction from another artist; Your move brings the drawing back for it. */
+  artistsReactedAt: string | null;
 };
 
 export type InviteView = {

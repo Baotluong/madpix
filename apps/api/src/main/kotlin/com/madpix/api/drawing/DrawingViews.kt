@@ -44,6 +44,10 @@ data class DrawingView(
     val rematchOf: String?,
     val createdAt: Instant,
     val finishedAt: Instant?,
+    /** Only once finished: the reaction chips. */
+    val reactions: ReactionSummary?,
+    /** Only once finished, and not in lists: the emojis to float up when the drawing opens. */
+    val replay: List<String>?,
 ) {
     enum class Status { DRAWING, FINISHED }
 }

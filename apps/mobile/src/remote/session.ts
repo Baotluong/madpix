@@ -1,7 +1,15 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore } from 'react';
 
-import { ApiError, request, type DrawingView, type InviteView, type Method, type PlayerView } from './api';
+import {
+  ApiError,
+  request,
+  type DrawingView,
+  type InviteView,
+  type Method,
+  type PlayerView,
+  type ReactionSummary,
+} from './api';
 import { randomArtistName } from './names';
 import type { Stroke } from '@/game/types';
 
@@ -102,10 +110,17 @@ async function authed<T>(method: Method, path: string, body?: unknown): Promise<
 let skipping: Promise<unknown> = Promise.resolve();
 
 export const api = {
-  myDrawings: async () => {
+  /** My drawings, unfinished first: 30 at a time, [after] being the last id of the previous page. */
+  myDrawings: async (after?: string) => {
     await skipping;
-    return authed<DrawingView[]>('GET', '/drawings');
+    return authed<DrawingView[]>('GET', `/drawings?limit=30${after ? `&after=${encodeURIComponent(after)}` : ''}`);
   },
+  /** A batch of emoji taps on a finished drawing, like { '🔥': 12 }. Returns the new chips. */
+  react: (id: string, taps: Record<string, number>) =>
+    authed<ReactionSummary>('POST', `/drawings/${id}/reactions`, { taps }),
+  /** Chips for up to 50 drawings at once (skips any I'm not in). */
+  reactions: (ids: string[]) =>
+    authed<Record<string, ReactionSummary>>('GET', `/drawings/reactions?ids=${ids.map(encodeURIComponent).join(',')}`),
   drawing: (id: string) => authed<DrawingView>('GET', `/drawings/${id}`),
   create: (artistCount: number, prompt: string | null, isPublic: boolean) =>
     authed<DrawingView>('POST', '/drawings', { artistCount, prompt, public: isPublic }),

@@ -11,7 +11,7 @@ import { IntroCard } from '@/components/mode-intro';
 import { NameChip } from '@/components/name-chip';
 import { needsMe, NeedsYou } from '@/components/needs-you';
 import { randomPrompt } from '@/game/prompts';
-import { markIntroSeen, useGameStore } from '@/game/store';
+import { markIntroSeen, newReactions, useGameStore } from '@/game/store';
 import { notify } from '@/lib/confirm';
 import type { DrawingView } from '@/remote/api';
 import { api, ensurePlayer, usePlayer } from '@/remote/session';
@@ -48,6 +48,8 @@ export default function Home() {
   const onPlayNow = () => (playIntroSeen ? playNow() : setPlayIntro(true));
   // Online drawings waiting on me: my turn, or finished and not unfolded yet.
   const [waiting, setWaiting] = useState<DrawingView[]>([]);
+  // Finished drawings with reactions I haven't seen yet (scrolling past them in the gallery clears it).
+  const [galleryNew, setGalleryNew] = useState(false);
   useFocusEffect(
     useCallback(() => {
       if (!session) {
@@ -57,7 +59,18 @@ export default function Home() {
       let live = true;
       api
         .myDrawings()
-        .then((ds) => live && setWaiting(ds.filter((d) => needsMe(d, seen))))
+        .then((ds) => {
+          if (!live) return;
+          setWaiting(ds.filter((d) => needsMe(d, seen)));
+          setGalleryNew(
+            ds.some(
+              (d) =>
+                d.status === 'FINISHED' &&
+                seen.includes(d.id) &&
+                Object.keys(newReactions(d.id, d.reactions?.counts)).length > 0,
+            ),
+          );
+        })
         .catch(() => {});
       return () => {
         live = false;
@@ -107,6 +120,7 @@ export default function Home() {
         />
         <Button
           label={galleryCount ? `Gallery (${galleryCount})` : 'Gallery'}
+          sublabel={galleryNew ? 'New reactions' : undefined}
           variant="ghost"
           onPress={() => router.push('/gallery')}
         />

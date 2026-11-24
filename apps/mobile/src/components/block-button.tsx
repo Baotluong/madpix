@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text } from 'react-native';
 
 import { Button } from '@/components/button';
@@ -16,10 +16,12 @@ export function BlockButton({
   drawingId,
   artists,
   onChange,
+  compact,
 }: {
   drawingId: string;
   artists: ArtistView[];
   onChange?: () => void;
+  compact?: boolean;
 }) {
   const others = artists.filter((a) => a.joined && !a.isMe && a.name !== 'Deleted artist');
   const [choosing, setChoosing] = useState(false);
@@ -61,6 +63,7 @@ export function BlockButton({
       <Button
         label={allBlocked ? 'Unblock' : 'Block'}
         variant="ghost"
+        compact={compact}
         onPress={() => (others.length === 1 ? toggle(others[0]) : setChoosing(true))}
       />
       <Modal
@@ -86,23 +89,6 @@ export function BlockButton({
       </Modal>
     </>
   );
-}
-
-/**
- * Block or Unblock for an online drawing saved in the gallery, which keeps only names. Loads who's
- * in it from the API; shows nothing when offline or when the drawing is gone.
- */
-export function GalleryBlockButton({ drawingId }: { drawingId: string }) {
-  const [artists, setArtists] = useState<ArtistView[] | null>(null);
-  const load = useCallback(() => {
-    api
-      .drawing(drawingId)
-      .then((v) => setArtists(v.artists))
-      .catch(() => setArtists(null));
-  }, [drawingId]);
-  useEffect(load, [load]);
-  if (!artists) return null;
-  return <BlockButton drawingId={drawingId} artists={artists} onChange={load} />;
 }
 
 const styles = StyleSheet.create({

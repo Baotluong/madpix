@@ -75,18 +75,85 @@ class DrawingRepository(private val jdbc: JdbcClient) {
             .query { rs, _ -> rs.toDrawing() }.optional().orElse(null)
 
     /** The player's drawings: unfinished ones first (newest first), then finished (most recent first). */
-    fun findForPlayer(playerId: String, limit: Int): List<DrawingRow> =
+    /**
+     * My drawings: unfinished ones first, then newest first. With [after] (the last drawing of
+     * the previous page), the page that follows it.
+     */
+    fun findForPlayer(playerId: String, limit: Int, after: DrawingRow? = null): List<DrawingRow> =
         jdbc.sql(
             """
             SELECT d.* FROM drawings d
             JOIN seats s ON s.drawing_id = d.id
-            WHERE s.player_id = ?
-            ORDER BY d.finished_at IS NOT NULL, COALESCE(d.finished_at, d.created_at) DESC
-            LIMIT ?
+            WHERE s.player_id = :me
+              AND (:afterId IS NULL
+                OR (d.finished_at IS NOT NULL) > :afterDone
+                OR ((d.finished_at IS NOT NULL) = :afterDone
+                  AND (COALESCE(d.finished_at, d.created_at) < :afterAt
+                    OR (COALESCE(d.finished_at, d.created_at) = :afterAt AND d.id < :afterId))))
+            ORDER BY d.finished_at IS NOT NULL, COALESCE(d.finished_at, d.created_at) DESC, d.id DESC
+            LIMIT :limit
             """,
         )
-            .params(playerId, limit)
+            .param("me", playerId)
+            .param("afterId", after?.id)
+            .param("afterDone", if (after?.finishedAt != null) 1 else 0)
+            .param("afterAt", (after?.finishedAt ?: after?.createdAt)?.toString())
+            .param("limit", limit)
             .query { rs, _ -> rs.toDrawing() }.list()
+
+    fun reactions(drawingIds: Collection<String>): List<ReactionRow> =
+        if (drawingIds.isEmpty()) {
+            emptyList()
+        } else {
+            jdbc.sql("SELECT * FROM reactions WHERE drawing_id IN (:ids)")
+                .param("ids", drawingIds)
+                .query { rs, _ ->
+                    ReactionRow(
+                        rs.getString("drawing_id"),
+                        rs.getString("player_id"),
+                        rs.getString("emoji"),
+                        rs.getInt("taps"),
+                        Instant.parse(rs.getString("created_at")),
+                    )
+                }.list()
+        }
+
+    fun hasReacted(drawingId: String, playerId: String): Boolean =
+        jdbc.sql("SELECT 1 FROM reactions WHERE drawing_id = ? AND player_id = ? LIMIT 1")
+            .params(drawingId, playerId).query(Int::class.java).optional().isPresent
+
+    /** Adds [taps] to my count for [emoji], up to [Reactions.MAX_TAPS]. */
+    fun addTaps(drawingId: String, playerId: String, emoji: String, taps: Int, now: Instant) {
+        jdbc.sql(
+            """
+            INSERT INTO reactions (drawing_id, player_id, emoji, taps, created_at)
+            VALUES (:d, :p, :e, MIN(:taps, :max), :now)
+            ON CONFLICT (drawing_id, player_id, emoji) DO UPDATE SET taps = MIN(taps + excluded.taps, :max)
+            """,
+        )
+            .param("d", drawingId).param("p", playerId).param("e", emoji)
+            .param("taps", taps).param("max", Reactions.MAX_TAPS).param("now", now.toString())
+            .update()
+    }
+
+    /**
+     * The other artists in [drawingId] who haven't been told about a reaction since [since], marked
+     * as told now. Keeps a burst of reactions to one notification per artist.
+     */
+    fun claimReactionPushes(drawingId: String, except: String, since: Instant, now: Instant): List<String> {
+        val ids = jdbc.sql(
+            """
+            SELECT player_id FROM seats
+            WHERE drawing_id = ? AND player_id != ? AND (reaction_push_at IS NULL OR reaction_push_at < ?)
+            """,
+        ).params(drawingId, except, since.toString()).query(String::class.java).list().filterNotNull()
+        if (ids.isNotEmpty()) {
+            jdbc.sql("UPDATE seats SET reaction_push_at = :now WHERE drawing_id = :d AND player_id IN (:ids)")
+                .param("now", now.toString()).param("d", drawingId).param("ids", ids)
+                .update()
+        }
+        return ids
+    }
 
     fun seats(drawingIds: Collection<String>): List<SeatRow> =
         if (drawingIds.isEmpty()) {

@@ -35,10 +35,12 @@ never reaches their phone.
 | `DELETE` | `/players/me` | "Delete my data": leave unfinished drawings, wipe name, push token and login |
 | `POST` | `/drawings` | Start a drawing (`artistCount` 2–4, optional `prompt`, `public`) |
 | `POST` | `/drawings/play-now` | A spot in a public drawing where it's my turn now, or a new public drawing |
-| `GET` | `/drawings` | My drawings, most recent first |
+| `GET` | `/drawings` | My drawings, unfinished first then newest. `?limit=30&after=<id>` pages through them; without `limit`, the first 100 |
+| `GET` | `/drawings/reactions?ids=a,b` | Reaction chips for up to 50 of my drawings |
 | `GET` | `/drawings/{id}` | One drawing, as I'm allowed to see it |
 | `POST` | `/drawings/join` | Join with `{ code }` |
 | `POST` | `/drawings/{id}/strip` | Fold my strip: `{ strokes }` |
+| `POST` | `/drawings/{id}/reactions` | Emoji taps on a finished drawing: `{ "taps": { "🔥": 12 } }` |
 | `POST` | `/drawings/{id}/report` | Flag a drawing I'm in (`{ reason }` optional); logged as a warning |
 | `POST` | `/drawings/{id}/block` | Never share a public drawing or rematch with the artist at `{ position }` again |
 | `POST` | `/drawings/{id}/unblock` | Undo a block on the artist at `{ position }` |
@@ -98,6 +100,21 @@ from scratch instead, and that first request waits about 15 seconds.
 
 SQLite allows one writer, so the app runs on a single machine with one database
 connection. That also makes joining and folding strictly one-at-a-time.
+
+## Reactions
+
+Finished drawings take six emoji reactions, each with its own meaning: 🔥 great, 🥰 love it,
+😂 funny, 👏 impressive, 🤔 confusing, 💩 bad. They all count the same for now; a gloriously bad
+drawing deserves to rank too.
+
+- The app sends taps in batches. Each player's taps per emoji are capped at 30
+  (`Reactions.MAX_TAPS`), so spamming is fun but can't inflate anything.
+- Chips count **people**, not taps: `🔥 3` means three players used 🔥.
+- Opening a drawing returns a `replay`: up to 5 emojis per person, in their own mix, at most 40.
+  Ten people make a bigger storm than one person spamming.
+- An artist's first reaction pushes "Ann reacted 🔥" to the other artists, at most once every
+  3 hours each (`madpix.reaction-push-cooldown`). The app's Your move uses `artistsReactedAt`
+  the same way.
 
 ## Public drawings
 

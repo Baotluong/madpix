@@ -19,18 +19,26 @@ type State = {
   seenRemote: string[];
   /** Mode intros ("send", "pass") this device has already shown once. */
   seenIntros: string[];
+  /**
+   * Online drawings: the reaction chips last seen here ({ '🔥': 3 } people per emoji), so new
+   * reactions can be highlighted, and when the drawing was last opened, for Your move.
+   */
+  seenReactions: Record<string, SeenReactions>;
 };
+
+export type SeenReactions = { counts: Record<string, number>; openedAt?: number };
 
 const STORAGE_KEY = 'madpix:v0';
 
-let state: State = { ready: false, current: null, gallery: [], seenRemote: [], seenIntros: [] };
+let state: State = { ready: false, current: null, gallery: [], seenRemote: [], seenIntros: [], seenReactions: {} };
 const listeners = new Set<() => void>();
 
 function setState(next: State) {
   state = next;
   listeners.forEach((l) => l());
-  const { current, gallery, seenRemote, seenIntros } = next;
-  AsyncStorage.setItem(STORAGE_KEY, JSON.stringify({ current, gallery, seenRemote, seenIntros })).catch((e) =>
+  const { current, gallery, seenRemote, seenIntros, seenReactions } = next;
+  const saved = { current, gallery, seenRemote, seenIntros, seenReactions };
+  AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(saved)).catch((e) =>
     console.warn('Could not save MadPix data', e),
   );
 }
@@ -45,6 +53,7 @@ async function hydrate() {
       gallery: saved.gallery ?? [],
       seenRemote: saved.seenRemote ?? [],
       seenIntros: saved.seenIntros ?? [],
+      seenReactions: saved.seenReactions ?? {},
     };
   } catch (e) {
     console.warn('Could not load MadPix data', e);
@@ -130,6 +139,33 @@ export const isRemoteSeen = (id: string) => state.seenRemote.includes(id);
 export function markIntroSeen(key: string) {
   if (!state.seenIntros.includes(key)) setState({ ...state, seenIntros: [...state.seenIntros, key] });
 }
+
+/** Chips as { emoji: people }, for comparing with what was seen before. */
+export const countsOf = (chips: { emoji: string; people: number }[] | undefined) =>
+  Object.fromEntries((chips ?? []).map((c) => [c.emoji, c.people]));
+
+/** The chips grew since they were last seen here: { emoji: how many more people }. */
+export function newReactions(id: string, chips: { emoji: string; people: number }[] | undefined) {
+  const before = state.seenReactions[id]?.counts ?? {};
+  const grew: Record<string, number> = {};
+  for (const c of chips ?? []) if (c.people > (before[c.emoji] ?? 0)) grew[c.emoji] = c.people - (before[c.emoji] ?? 0);
+  return grew;
+}
+
+/** Remembers these chips as seen (scrolled past in the gallery, or the drawing opened). */
+export function markReactionsSeen(id: string, chips: { emoji: string; people: number }[] | undefined, opened = false) {
+  const prev = state.seenReactions[id];
+  const counts = countsOf(chips);
+  const same = prev && JSON.stringify(prev.counts) === JSON.stringify(counts);
+  if (same && !opened) return;
+  setState({
+    ...state,
+    seenReactions: { ...state.seenReactions, [id]: { counts, openedAt: opened ? Date.now() : prev?.openedAt } },
+  });
+}
+
+/** When this online drawing was last opened here (ms), if ever. */
+export const openedAt = (id: string) => state.seenReactions[id]?.openedAt;
 
 export function deleteFromGallery(id: string) {
   setState({ ...state, gallery: state.gallery.filter((g) => g.id !== id) });

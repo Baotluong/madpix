@@ -6,6 +6,7 @@ import Animated, { FadeIn } from 'react-native-reanimated';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { UnfoldingPage, unfoldSchedule } from '@/drawing/unfolding-page';
+import { FloatingEmojis } from '@/components/reactions';
 import { STRIP_W, stripHeight } from '@/game/geometry';
 import type { Game } from '@/game/types';
 import { colors } from '@/theme';
@@ -19,7 +20,18 @@ const SIDE_MIN = 220;
  * The unfolded page on the left, details and [actions] on the right. Tapping the page opens it
  * full screen, where it unfolds again.
  */
-export function RevealView({ game, animate, children }: { game: Game; animate: boolean; children: ReactNode }) {
+export function RevealView({
+  game,
+  animate,
+  children,
+  footer,
+}: {
+  game: Game;
+  animate: boolean;
+  children: ReactNode;
+  /** Pinned to the bottom of the details column (the reaction bar). Emojis float over the whole screen. */
+  footer?: ReactNode;
+}) {
   const { width: W, height: H } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const n = game.sections.length;
@@ -59,12 +71,16 @@ export function RevealView({ game, animate, children }: { game: Game; animate: b
                 Everyone&apos;s inspo was <Text style={styles.promptWord}>{game.prompt}</Text>
               </Text>
             )}
-            <Text style={styles.meta}>By {game.artists.join(', ')}</Text>
+            <Text style={styles.meta} numberOfLines={2}>
+              By {game.artists.join(', ')}
+            </Text>
             <Text style={styles.metaSmall}>{new Date(game.finishedAt ?? game.createdAt).toLocaleString()}</Text>
             {children}
           </ScrollView>
+          {footer}
         </Animated.View>
       </View>
+      {footer && <FloatingEmojis />}
     </SafeAreaView>
   );
 }
@@ -73,8 +89,8 @@ const styles = StyleSheet.create({
   screen: { flex: 1, padding: PADDING },
   row: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: GAP },
   side: { flex: 1, minWidth: 0, maxWidth: 380, alignSelf: 'stretch' },
-  sideContent: { flexGrow: 1, justifyContent: 'center', gap: 10 },
-  prompt: { fontSize: 17, color: colors.muted, textAlign: 'center' },
+  sideContent: { flexGrow: 1, justifyContent: 'center', gap: 8 },
+  prompt: { fontSize: 15, color: colors.muted, textAlign: 'center' },
   promptWord: { fontWeight: '800', color: colors.ink },
   expand: {
     position: 'absolute',
@@ -84,6 +100,6 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     padding: 5,
   },
-  meta: { fontSize: 16, fontWeight: '700', color: colors.ink, textAlign: 'center' },
-  metaSmall: { fontSize: 13, color: colors.muted, textAlign: 'center', marginBottom: 6 },
+  meta: { fontSize: 14, fontWeight: '700', color: colors.ink, textAlign: 'center' },
+  metaSmall: { fontSize: 12, color: colors.muted, textAlign: 'center', marginBottom: 4 },
 });

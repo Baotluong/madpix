@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased (over-the-air update to 0.3.0)
+
+- **Reactions:** six emojis under every finished online drawing, each with its own meaning
+  (🔥 great, 🥰 love it, 😂 funny, 👏 impressive, 🤔 confusing, 💩 bad). Tap as much as you like;
+  each tap floats up the screen. Chips show how many people used each one.
+- **Reaction replay:** opening a drawing floats everyone's reactions up once.
+- **Your move** brings a drawing back when another artist reacts to it, and they get a
+  notification (at most once every few hours).
+- **Gallery** cards show reaction chips; new ones get a "+1" until you scroll past them. The home
+  screen says "New reactions" under Gallery while there are some.
+- **Finished drawing page:** smaller details, Draw again and Share side by side, Report and Block
+  as small links, no Back button.
+- **Unblock:** Block turns into Unblock for artists you've blocked, also in the gallery.
+- Send around: "Show inspo?" and "Public drawing?" toggles, the inspo word on its own line,
+  "Your open drawings", and a Notifications link to the phone's settings.
+- API: drawings page through with `?limit&after`.
+
 ## 0.3.0 (November 2026)
 
 Second Google Play build. It also brings 0.2.0 (Play now, public drawings, Draw again, blocking,

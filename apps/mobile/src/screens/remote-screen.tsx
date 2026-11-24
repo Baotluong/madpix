@@ -6,6 +6,7 @@ import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-nat
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { BlockButton } from '@/components/block-button';
+import { ReactionBar } from '@/components/reactions';
 import { Button } from '@/components/button';
 import { CoverScreen } from '@/components/cover-screen';
 import { MyStripButton } from '@/components/strip-preview';
@@ -22,6 +23,7 @@ import { api, usePlayer } from '@/remote/session';
 import { toGame, untilLabel } from '@/remote/to-game';
 import { colors } from '@/theme';
 import { DrawingBoard } from './drawing-board';
+import { unfoldSchedule } from '@/drawing/unfolding-page';
 import { RevealView } from './reveal-view';
 
 /** How often to check for news while waiting on someone else. Push notifications come later. */
@@ -133,24 +135,34 @@ export default function RemoteScreen() {
   if (view.status === 'FINISHED') {
     const game = toGame(view);
     return (
-      <RevealView game={game} animate={justFinished}>
-        <Button
-          label={rematching ? 'Starting...' : 'Draw again, same artists'}
-          disabled={rematching}
-          onPress={async () => {
-            setRematching(true);
-            await drawAgain(id);
-            setRematching(false);
-          }}
-        />
-        <ShareImageButton game={game} />
-        <Button label="Back" variant="secondary" onPress={() => router.back()} />
-        <Text style={styles.savedNote}>Saved to your gallery.</Text>
+      <RevealView
+        game={game}
+        animate={justFinished}
+        footer={
+          <ReactionBar
+            drawingId={id}
+            summary={view.reactions}
+            replay={view.replay}
+            replayDelay={justFinished ? unfoldSchedule(game).total + 300 : 400}
+          />
+        }>
         <View style={styles.row}>
-          <Button label="Report" variant="ghost" onPress={() => reportDrawing(id)} style={{ flex: 1 }} />
-          <View style={{ flex: 1 }}>
-            <BlockButton drawingId={id} artists={view.artists} onChange={load} />
-          </View>
+          <Button
+            compact
+            label={rematching ? 'Starting...' : 'Draw again'}
+            disabled={rematching}
+            style={{ flex: 1 }}
+            onPress={async () => {
+              setRematching(true);
+              await drawAgain(id);
+              setRematching(false);
+            }}
+          />
+          <ShareImageButton compact game={game} label="Share" variant="secondary" style={{ flex: 1 }} />
+        </View>
+        <View style={styles.smallRow}>
+          <Button compact label="Report" variant="ghost" onPress={() => reportDrawing(id)} />
+          <BlockButton compact drawingId={id} artists={view.artists} onChange={load} />
         </View>
       </RevealView>
     );
@@ -310,6 +322,7 @@ const styles = StyleSheet.create({
   artist: { fontSize: 16, color: colors.muted },
   artistNow: { color: colors.ink, fontWeight: '700' },
   row: { flexDirection: 'row', gap: 12 },
+  smallRow: { flexDirection: 'row', justifyContent: 'center', gap: 8 },
   inviteCard: {
     backgroundColor: colors.card,
     borderRadius: 16,
@@ -327,5 +340,4 @@ const styles = StyleSheet.create({
     color: colors.ink,
   },
   lightGhost: { opacity: 0.9 },
-  savedNote: { fontSize: 13, color: colors.muted, textAlign: 'center' },
 });
