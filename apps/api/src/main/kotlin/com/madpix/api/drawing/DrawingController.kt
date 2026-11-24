@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
+import java.time.Instant
 
 @RestController
 class DrawingController(private val service: DrawingService) {
@@ -88,7 +89,8 @@ class DrawingController(private val service: DrawingService) {
         service.react(me, id, body.taps)
 
     @GetMapping("/drawings/{id}")
-    fun get(@CurrentPlayer me: Player, @PathVariable id: String) = service.get(me, id)
+    fun get(@CurrentPlayer me: Player, @PathVariable id: String, @RequestParam(required = false) since: Instant?) =
+        service.get(me, id, since)
 
     @PostMapping("/drawings/join")
     fun join(@CurrentPlayer me: Player, @Valid @RequestBody body: JoinRequest) = service.join(me, body.code)

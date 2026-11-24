@@ -110,8 +110,12 @@ drawing deserves to rank too.
 - The app sends taps in batches. Each player's taps per emoji are capped at 30
   (`Reactions.MAX_TAPS`), so spamming is fun but can't inflate anything.
 - Chips count **people**, not taps: `🔥 3` means three players used 🔥.
-- Opening a drawing returns a `replay`: up to 5 emojis per person, in their own mix, at most 40.
-  Ten people make a bigger storm than one person spamming.
+- Each player reacts in one go: taps are taken for 10 minutes after their first one
+  (`madpix.reaction-window`), then `409`. The app hides the buttons once you leave the drawing.
+- Opening a drawing returns a `replay` for the app's replay button: up to 5 emojis per person, in
+  their own mix, at most 40. Ten people make a bigger storm than one person spamming.
+  `GET /drawings/{id}?since=<when I last opened it>` also returns `replayNew`: only other
+  people's reactions since then, which the app floats up on its own.
 - An artist's first reaction pushes "Ann reacted 🔥" to the other artists, at most once every
   3 hours each (`madpix.reaction-push-cooldown`). The app's Your move uses `artistsReactedAt`
   the same way.

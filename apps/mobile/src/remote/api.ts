@@ -72,8 +72,10 @@ export type DrawingView = {
   finishedAt: string | null;
   /** Only once finished. Missing from APIs older than reactions. */
   reactions?: ReactionSummary | null;
-  /** Only once finished, and not in lists: the emojis to float up when it opens. */
+  /** Only once finished, and not in lists: everyone's reactions, for the replay button. */
   replay?: string[] | null;
+  /** Asked for with the time I last opened it: other people's reactions since then. */
+  replayNew?: string[] | null;
 };
 
 /** One chip: how many people reacted with [emoji], and whether I'm one of them. */

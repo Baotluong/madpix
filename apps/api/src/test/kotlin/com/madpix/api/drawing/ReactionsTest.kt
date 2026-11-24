@@ -141,6 +141,43 @@ class ReactionsTest(
     }
 
     @Test
+    fun `each player reacts in one go`() {
+        val ann = newPlayer("Ann")
+        val ben = newPlayer("Ben")
+        val id = finishedDrawing(ann, ben)
+        react(ann, id, mapOf("🔥" to 3)).andExpect { status { isOk() } }
+        // Still the same visit a few minutes later (full screen and back, a phone call)...
+        clock.now += Duration.ofMinutes(5)
+        react(ann, id, mapOf("😂" to 2)).andExpect { status { isOk() } }
+        // ...but not once the window has passed.
+        clock.now += Duration.ofMinutes(6)
+        react(ann, id, mapOf("🔥" to 1)).andExpect { status { isConflict() } }
+        // Ben hasn't reacted, so he still can, however late.
+        clock.now += Duration.ofDays(30)
+        react(ben, id, mapOf("👏" to 1)).andExpect { status { isOk() } }
+    }
+
+    @Test
+    fun `opening a drawing floats up only what's new since I last opened it`() {
+        val ann = newPlayer("Ann")
+        val ben = newPlayer("Ben")
+        val cat = newPlayer("Cat")
+        val id = finishedDrawing(ann, ben, cat)
+        react(ann, id, mapOf("🔥" to 4)).andExpect { status { isOk() } }
+        val catOpened = clock.now
+        clock.now += Duration.ofMinutes(1)
+        react(ben, id, mapOf("😂" to 2)).andExpect { status { isOk() } }
+        react(cat, id, mapOf("💩" to 1)).andExpect { status { isOk() } }
+
+        val view = call(cat, GET, "/drawings/$id?since=$catOpened").json()
+        // Ben's reaction is new to Cat; Ann's isn't, and Cat's own never floats up on its own.
+        assertEquals(listOf("😂", "😂"), view["replayNew"].items().map { it.asString() })
+        assertEquals(4 + 2 + 1, view["replay"].size(), "the replay button plays everyone")
+        // Without since (older apps), there's no replayNew.
+        assertTrue(call(cat, GET, "/drawings/$id").json()["replayNew"].isNull)
+    }
+
+    @Test
     fun `reactions are checked`() {
         val ann = newPlayer("Ann")
         val ben = newPlayer("Ben")

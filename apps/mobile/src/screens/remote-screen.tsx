@@ -18,7 +18,7 @@ import { INVITE_LABEL, shareInvite } from '@/remote/invite';
 import { drawAgain } from '@/remote/rematch';
 import { enablePush } from '@/remote/push';
 import { reportDrawing } from '@/remote/report';
-import { isRemoteSeen, saveRemoteToGallery } from '@/game/store';
+import { isRemoteSeen, openedAt, saveRemoteToGallery } from '@/game/store';
 import { api, usePlayer } from '@/remote/session';
 import { toGame, untilLabel } from '@/remote/to-game';
 import { colors } from '@/theme';
@@ -43,7 +43,7 @@ export default function RemoteScreen() {
 
   const load = useCallback(async () => {
     try {
-      const next = await api.drawing(id);
+      const next = await api.drawing(id, openedAt(id));
       setView((prev) => {
         // Unfold strip by strip when the page finishes while open here, or the first time a
         // finished page is opened on this device (from Your move, say).
@@ -143,6 +143,7 @@ export default function RemoteScreen() {
             drawingId={id}
             summary={view.reactions}
             replay={view.replay}
+            replayNew={view.replayNew}
             replayDelay={justFinished ? unfoldSchedule(game).total + 300 : 400}
           />
         }>

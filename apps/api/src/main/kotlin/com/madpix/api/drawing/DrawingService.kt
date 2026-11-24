@@ -39,6 +39,8 @@ class DrawingService(
     @Value("\${madpix.play-now.create-chance:0.2}") private val createChance: Double,
     /** After telling an artist "someone reacted", wait this long before telling them again. */
     @Value("\${madpix.reaction-push-cooldown:PT3H}") private val reactionPushCooldown: Duration,
+    /** Each player reacts in one go: taps are taken for this long after their first one. */
+    @Value("\${madpix.reaction-window:PT10M}") private val reactionWindow: Duration,
 ) {
     private val random = Random.Default
 
@@ -228,7 +230,9 @@ class DrawingService(
             if (n > Reactions.MAX_BATCH) badRequest("Too many taps at once")
         }
         val now = clock.instant()
-        val first = !drawings.hasReacted(id, me.id)
+        val firstAt = drawings.firstReaction(id, me.id)
+        if (firstAt != null && now > firstAt + reactionWindow) conflict("You've already reacted to this drawing")
+        val first = firstAt == null
         batch.forEach { (emoji, n) -> drawings.addTaps(id, me.id, emoji, n, now) }
         if (first) {
             val tell = drawings.claimReactionPushes(id, me.id, now - reactionPushCooldown, now)
@@ -247,12 +251,13 @@ class DrawingService(
         }
     }
 
-    fun get(me: Player, id: String): DrawingView {
+    /** One drawing. With [since] (when I last opened it), [DrawingView.replayNew] has what's new to me. */
+    fun get(me: Player, id: String, since: Instant? = null): DrawingView {
         val d = drawings.find(id) ?: notFound("No such drawing")
         val seats = drawings.seats(id)
         // Private drawings are invisible to anyone who hasn't joined.
         if (seats.none { it.playerId == me.id }) notFound("No such drawing")
-        return view(d, seats, me)
+        return view(d, seats, me, since = since)
     }
 
     /** Folds my strip. Then it's the next artist's turn, or the drawing is done. */
@@ -388,6 +393,7 @@ class DrawingService(
         withStrokes: Boolean = true,
         blocked: Set<String> = drawings.blockedBy(me.id),
         reactionRows: List<ReactionRow>? = null,
+        since: Instant? = null,
     ): DrawingView {
         val mine = seats.first { it.playerId == me.id }
         val turn = seats.count { it.submittedAt != null }
@@ -432,6 +438,11 @@ class DrawingService(
             finishedAt = d.finishedAt,
             reactions = reactions?.let { ReactionSummary.of(it, me.id, seats.map { s -> s.playerId }.toSet()) },
             replay = if (withStrokes && reactions != null) replayOf(reactions) else null,
+            replayNew = if (withStrokes && reactions != null && since != null) {
+                replayOf(reactions.filter { it.playerId != me.id && it.updatedAt > since })
+            } else {
+                null
+            },
         )
     }
 

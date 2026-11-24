@@ -121,7 +121,9 @@ export const api = {
   /** Chips for up to 50 drawings at once (skips any I'm not in). */
   reactions: (ids: string[]) =>
     authed<Record<string, ReactionSummary>>('GET', `/drawings/reactions?ids=${ids.map(encodeURIComponent).join(',')}`),
-  drawing: (id: string) => authed<DrawingView>('GET', `/drawings/${id}`),
+  /** One drawing. [since] (ms) is when I last opened it, so replayNew has what's new to me. */
+  drawing: (id: string, since?: number) =>
+    authed<DrawingView>('GET', `/drawings/${id}${since ? `?since=${new Date(since).toISOString()}` : ''}`),
   create: (artistCount: number, prompt: string | null, isPublic: boolean) =>
     authed<DrawingView>('POST', '/drawings', { artistCount, prompt, public: isPublic }),
   /** A public drawing where it's my turn now, or a new one. [prompt] is used if a new one gets inspo. */

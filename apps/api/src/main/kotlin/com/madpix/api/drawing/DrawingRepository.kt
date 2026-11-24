@@ -114,21 +114,24 @@ class DrawingRepository(private val jdbc: JdbcClient) {
                         rs.getString("emoji"),
                         rs.getInt("taps"),
                         Instant.parse(rs.getString("created_at")),
+                        Instant.parse(rs.getString("updated_at")),
                     )
                 }.list()
         }
 
-    fun hasReacted(drawingId: String, playerId: String): Boolean =
-        jdbc.sql("SELECT 1 FROM reactions WHERE drawing_id = ? AND player_id = ? LIMIT 1")
-            .params(drawingId, playerId).query(Int::class.java).optional().isPresent
+    /** When [playerId] first reacted to [drawingId], if they have. */
+    fun firstReaction(drawingId: String, playerId: String): Instant? =
+        jdbc.sql("SELECT MIN(created_at) FROM reactions WHERE drawing_id = ? AND player_id = ?")
+            .params(drawingId, playerId).query(String::class.java).optional().orElse(null)?.let(Instant::parse)
 
     /** Adds [taps] to my count for [emoji], up to [Reactions.MAX_TAPS]. */
     fun addTaps(drawingId: String, playerId: String, emoji: String, taps: Int, now: Instant) {
         jdbc.sql(
             """
-            INSERT INTO reactions (drawing_id, player_id, emoji, taps, created_at)
-            VALUES (:d, :p, :e, MIN(:taps, :max), :now)
-            ON CONFLICT (drawing_id, player_id, emoji) DO UPDATE SET taps = MIN(taps + excluded.taps, :max)
+            INSERT INTO reactions (drawing_id, player_id, emoji, taps, created_at, updated_at)
+            VALUES (:d, :p, :e, MIN(:taps, :max), :now, :now)
+            ON CONFLICT (drawing_id, player_id, emoji)
+            DO UPDATE SET taps = MIN(taps + excluded.taps, :max), updated_at = excluded.updated_at
             """,
         )
             .param("d", drawingId).param("p", playerId).param("e", emoji)

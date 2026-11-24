@@ -5,7 +5,10 @@
 - **Reactions:** six emojis under every finished online drawing, each with its own meaning
   (🔥 great, 🥰 love it, 😂 funny, 👏 impressive, 🤔 confusing, 💩 bad). Tap as much as you like;
   each tap floats up the screen. Chips show how many people used each one.
-- **Reaction replay:** opening a drawing floats everyone's reactions up once.
+- **One visit to react:** spam as much as you like, but once you leave a drawing you've reacted
+  to, the buttons are gone and "You reacted 🔥😂" takes their place. Nothing ever asks again.
+- **Reaction replay:** opening a drawing floats up what's new since you last opened it (the first
+  time, everything). ▶ next to the chips replays everyone's reactions.
 - **Your move** brings a drawing back when another artist reacts to it, and they get a
   notification (at most once every few hours).
 - **Gallery** cards show reaction chips; new ones get a "+1" until you scroll past them. The home

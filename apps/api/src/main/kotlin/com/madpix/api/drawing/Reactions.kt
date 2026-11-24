@@ -29,6 +29,7 @@ data class ReactionRow(
     val emoji: String,
     val taps: Int,
     val createdAt: Instant,
+    val updatedAt: Instant = createdAt,
 )
 
 /** One chip: how many people reacted with [emoji], and whether I'm one of them. */

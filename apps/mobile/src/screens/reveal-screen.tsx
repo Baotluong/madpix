@@ -7,7 +7,7 @@ import { Button } from '@/components/button';
 import { ReactionBar } from '@/components/reactions';
 import { ShareImageButton } from '@/components/share-image-button';
 import { randomPrompt } from '@/game/prompts';
-import { deleteFromGallery, startGame, useGameStore } from '@/game/store';
+import { deleteFromGallery, openedAt, startGame, useGameStore } from '@/game/store';
 import { confirm } from '@/lib/confirm';
 import { goHome } from '@/lib/go-home';
 import type { DrawingView } from '@/remote/api';
@@ -25,7 +25,7 @@ export default function RevealScreen() {
   const remoteId = game?.remote ? game.id : null;
   const [remote, setRemote] = useState<DrawingView | null>(null);
   const loadRemote = useCallback(() => {
-    if (remoteId) api.drawing(remoteId).then(setRemote).catch(() => {});
+    if (remoteId) api.drawing(remoteId, openedAt(remoteId)).then(setRemote).catch(() => {});
   }, [remoteId]);
   useEffect(loadRemote, [loadRemote]);
 
@@ -53,7 +53,14 @@ export default function RevealScreen() {
       game={game}
       animate={animate}
       footer={
-        remote ? <ReactionBar drawingId={remote.id} summary={remote.reactions} replay={remote.replay} /> : undefined
+        remote ? (
+          <ReactionBar
+            drawingId={remote.id}
+            summary={remote.reactions}
+            replay={remote.replay}
+            replayNew={remote.replayNew}
+          />
+        ) : undefined
       }>
       <View style={styles.row}>
         <Button

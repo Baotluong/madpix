@@ -1,9 +1,10 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
-import { markReactionsSeen } from '@/game/store';
-import type { ReactionCount, ReactionSummary } from '@/remote/api';
+import { markReactionsSeen, openedAt } from '@/game/store';
+import { ApiError, type ReactionCount, type ReactionSummary } from '@/remote/api';
 import { api } from '@/remote/session';
 import { colors } from '@/theme';
 
@@ -92,19 +93,37 @@ function Floater({ p, w, h }: { p: Particle; w: number; h: number }) {
 /** Taps wait this long and go to the server together, so spamming costs a request or two. */
 const FLUSH_MS = 1200;
 
+/** Floats [emojis] up in random order, spread over up to 3 seconds. Returns a way to stop it. */
+function storm(emojis: string[], delay: number) {
+  const spread = Math.min(3000, emojis.length * 120);
+  const shuffled = [...emojis].sort(() => Math.random() - 0.5);
+  const timers = shuffled.map((e, i) =>
+    setTimeout(() => floatEmoji(e), delay + (i * spread) / shuffled.length + Math.random() * 80),
+  );
+  return () => timers.forEach(clearTimeout);
+}
+
 /**
- * The chips and a row of emoji buttons for a finished online drawing. Every tap floats an emoji
- * up; taps are sent in batches. When [replay] is given, it floats up once, after [replayDelay].
+ * The chips and, if I haven't reacted yet, a row of emoji buttons for a finished online drawing.
+ *
+ * - Every tap floats an emoji up; taps go to the API in batches.
+ * - Each player reacts in one visit: once I leave a drawing I've reacted to, the buttons are gone
+ *   for good and "You reacted 🔥😂" takes their place. (The API also stops taking taps 10 minutes
+ *   after the first one.)
+ * - Opening the drawing floats up what's new since I last opened it ([replayNew]); the first time,
+ *   everything. The ▶ button replays everyone's reactions ([replay]) whenever I like.
  */
 export function ReactionBar({
   drawingId,
   summary,
   replay,
+  replayNew,
   replayDelay = 400,
 }: {
   drawingId: string;
   summary: ReactionSummary | null | undefined;
   replay?: string[] | null;
+  replayNew?: string[] | null;
   replayDelay?: number;
 }) {
   const [chips, setChips] = useState<ReactionCount[]>(summary?.counts ?? []);
@@ -116,25 +135,26 @@ export function ReactionBar({
     setFrom(summary);
     setChips(summary?.counts ?? []);
   }
+  // Decided when the page opens: the buttons stay for this whole visit, then never come back once
+  // I've reacted. [closed] is the API saying the window has passed (the page was left open).
+  const [canReact] = useState(() => !(summary?.counts ?? []).some((c) => c.mine));
+  const [closed, setClosed] = useState(false);
+  const [firstVisit] = useState(() => openedAt(drawingId) === undefined);
 
   // Seen here: these chips are the new baseline, and opening clears it from Your move.
   useEffect(() => {
     if (summary) markReactionsSeen(drawingId, summary.counts, true);
   }, [drawingId, summary]);
 
-  // The replay: everyone's reactions float up once per visit (not again when the drawing reloads),
-  // spread over a few seconds.
+  // Once per visit (not again when the drawing reloads): what's new to me, or everything the
+  // first time I open it.
   const replayed = useRef(false);
   useEffect(() => {
-    if (!replay?.length || replayed.current) return;
+    const list = firstVisit ? replay : replayNew;
+    if (!list || replayed.current) return;
     replayed.current = true;
-    const spread = Math.min(3000, replay.length * 120);
-    const shuffled = [...replay].sort(() => Math.random() - 0.5);
-    const timers = shuffled.map((e, i) =>
-      setTimeout(() => floatEmoji(e), replayDelay + (i * spread) / shuffled.length + Math.random() * 80),
-    );
-    return () => timers.forEach(clearTimeout);
-  }, [replay, replayDelay]);
+    return list.length ? storm(list, replayDelay) : undefined;
+  }, [firstVisit, replay, replayNew, replayDelay]);
 
   const flush = useCallback(() => {
     timer.current = null;
@@ -147,7 +167,10 @@ export function ReactionBar({
         setChips(s.counts);
         markReactionsSeen(drawingId, s.counts);
       })
-      .catch((e) => console.warn('Could not save reactions', e));
+      .catch((e) => {
+        if (e instanceof ApiError && e.status === 409) setClosed(true);
+        else console.warn('Could not save reactions', e);
+      });
   }, [drawingId]);
 
   // Send whatever's left when leaving the page.
@@ -174,25 +197,49 @@ export function ReactionBar({
     });
   };
 
+  const mine = chips.filter((c) => c.mine).map((c) => c.emoji);
+  const showButtons = canReact && !closed;
+
   return (
     <View style={styles.bar}>
-      {chips.length > 0 ? (
-        <ReactionChips chips={chips} />
-      ) : (
-        <Text style={styles.prompt}>What did you think?</Text>
+      {chips.length > 0 && (
+        <View style={styles.chipRow}>
+          <ReactionChips chips={chips} />
+          {!!replay?.length && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Replay everyone's reactions"
+              hitSlop={8}
+              onPress={() => storm(replay, 0)}
+              style={({ pressed }) => [styles.replay, pressed && { opacity: 0.6 }]}>
+              <Ionicons name="play" size={14} color={colors.brandDark} />
+            </Pressable>
+          )}
+        </View>
       )}
-      <View style={styles.row}>
-        {EMOJIS.map((e) => (
-          <Pressable
-            key={e}
-            accessibilityRole="button"
-            accessibilityLabel={`React ${e} (${MEANINGS[e]})`}
-            onPress={() => react(e)}
-            style={({ pressed }) => [styles.btn, pressed && { transform: [{ scale: 0.88 }] }]}>
-            <Text style={styles.btnText}>{e}</Text>
-          </Pressable>
-        ))}
-      </View>
+      {showButtons ? (
+        <>
+          {mine.length === 0 && <Text style={styles.prompt}>What did you think?</Text>}
+          <View style={styles.row}>
+            {EMOJIS.map((e) => (
+              <Pressable
+                key={e}
+                accessibilityRole="button"
+                accessibilityLabel={`React ${e} (${MEANINGS[e]})`}
+                onPress={() => react(e)}
+                style={({ pressed }) => [
+                  styles.btn,
+                  mine.includes(e) && styles.btnMine,
+                  pressed && { transform: [{ scale: 0.88 }] },
+                ]}>
+                <Text style={styles.btnText}>{e}</Text>
+              </Pressable>
+            ))}
+          </View>
+        </>
+      ) : (
+        <Text style={styles.prompt}>{mine.length ? `You reacted ${mine.join('')}` : ''}</Text>
+      )}
     </View>
   );
 }
@@ -232,6 +279,17 @@ const styles = StyleSheet.create({
   bar: { gap: 6, alignItems: 'center', paddingTop: 6 },
   prompt: { fontSize: 14, fontWeight: '700', color: colors.muted },
   chips: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 4 },
+  chipRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+  replay: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.line,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -258,5 +316,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  btnMine: { backgroundColor: '#E3ECFB', borderWidth: 2, borderColor: colors.brand },
   btnText: { fontSize: 24 },
 });
