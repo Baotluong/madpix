@@ -34,6 +34,10 @@ export type Game = {
   draft: Stroke[];
   /** Drawn with friends over the internet (a copy saved here once unfolded). */
   remote?: boolean;
+  /** Starred in the gallery. */
+  favorite?: boolean;
+  /** Moved to the gallery's Hidden tab: out of the way, but can be brought back or deleted for good. */
+  hidden?: boolean;
 };
 
 /** Index of the artist whose turn it is (equals artists.length when finished). */

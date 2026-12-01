@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { ReactionChips } from '@/components/reactions';
-import { newReactions, openedAt, useGameStore } from '@/game/store';
+import { isOutOfGallery, newReactions, openedAt, useGameStore } from '@/game/store';
 import type { DrawingView } from '@/remote/api';
 import { parseTime, timeLeft } from '@/remote/to-game';
 import { colors } from '@/theme';
@@ -15,13 +15,15 @@ type Need = 'turn' | 'unfold' | 'reactions';
 
 /**
  * Why an online drawing is waiting on me, if it is: my turn to draw, finished and not unfolded
- * here yet, or another artist reacted since I last opened it. Reactions from anyone else only
+ * here yet, or another artist reacted since I last opened it (unless I hid it from the gallery). Reactions from anyone else only
  * show in the gallery, so a drawing comes back here at most once per fellow artist.
  */
 export function needOf(d: DrawingView, seen: string[]): Need | null {
   if (d.myTurn) return 'turn';
   if (d.status !== 'FINISHED') return null;
   if (!seen.includes(d.id)) return 'unfold';
+  // Hidden or deleted from the gallery: done with it, so reactions don't bring it back.
+  if (isOutOfGallery(d.id)) return null;
   const at = d.reactions?.artistsReactedAt;
   return at && parseTime(at) > (openedAt(d.id) ?? 0) ? 'reactions' : null;
 }

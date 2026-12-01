@@ -2,6 +2,16 @@
 
 ## Unreleased (over-the-air update to 0.3.0)
 
+- **16 pen colors,** up from 8: brown, tan, peach, pink, lime, dark green, sky blue and lavender
+  join the originals, so people and animals get skin tones and browns. The side panel tightens on
+  short landscape screens so Done stays visible.
+- **Favorites:** a ☆ on every gallery card and on the drawing page. A Favorites tab shows just those.
+- **Hide instead of delete:** press and hold a drawing in the gallery (or tap Hide on its page) to
+  move it to a Hidden tab. From there it can come back or be deleted for good. Hidden drawings stay
+  out of Your move and the home screen's gallery count and "New reactions".
+
+## 0.3.0 update 1 (over the air, November 30, 2026)
+
 - **Reactions:** six emojis under every finished online drawing, each with its own meaning
   (🔥 great, 🥰 love it, 😂 funny, 👏 impressive, 🤔 confusing, 💩 bad). Tap as much as you like;
   each tap floats up the screen. Your reaction is your top two emojis (or just the top one if it has

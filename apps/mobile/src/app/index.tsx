@@ -11,7 +11,7 @@ import { IntroCard } from '@/components/mode-intro';
 import { NameChip } from '@/components/name-chip';
 import { needsMe, NeedsYou } from '@/components/needs-you';
 import { randomPrompt } from '@/game/prompts';
-import { markIntroSeen, newReactions, useGameStore } from '@/game/store';
+import { isOutOfGallery, markIntroSeen, newReactions, useGameStore } from '@/game/store';
 import { notify } from '@/lib/confirm';
 import type { DrawingView } from '@/remote/api';
 import { api, ensurePlayer, usePlayer } from '@/remote/session';
@@ -23,7 +23,7 @@ const BUILD = [Constants.expoConfig?.version, Constants.expoConfig?.extra?.commi
 export default function Home() {
   const ready = useGameStore((s) => s.ready);
   const current = useGameStore((s) => s.current);
-  const galleryCount = useGameStore((s) => s.gallery.length);
+  const galleryCount = useGameStore((s) => s.gallery.filter((g) => !g.hidden).length);
   const seen = useGameStore((s) => s.seenRemote);
   const playIntroSeen = useGameStore((s) => s.seenIntros.includes('play'));
   const { session } = usePlayer();
@@ -67,6 +67,7 @@ export default function Home() {
               (d) =>
                 d.status === 'FINISHED' &&
                 seen.includes(d.id) &&
+                !isOutOfGallery(d.id) &&
                 Object.keys(newReactions(d.id, d.reactions?.counts)).length > 0,
             ),
           );

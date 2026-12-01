@@ -170,3 +170,14 @@ export const openedAt = (id: string) => state.seenReactions[id]?.openedAt;
 export function deleteFromGallery(id: string) {
   setState({ ...state, gallery: state.gallery.filter((g) => g.id !== id) });
 }
+
+function updateInGallery(id: string, change: Partial<Game>) {
+  setState({ ...state, gallery: state.gallery.map((g) => (g.id === id ? { ...g, ...change } : g)) });
+}
+
+export const setFavorite = (id: string, favorite: boolean) => updateInGallery(id, { favorite });
+
+export const setHidden = (id: string, hidden: boolean) => updateInGallery(id, { hidden });
+
+/** Hidden in the gallery, or deleted from it: either way, it shouldn't ask for attention. */
+export const isOutOfGallery = (id: string) => !state.gallery.some((g) => g.id === id && !g.hidden);

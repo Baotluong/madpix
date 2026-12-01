@@ -7,8 +7,7 @@ import { Button } from '@/components/button';
 import { ReactionBar } from '@/components/reactions';
 import { ShareImageButton } from '@/components/share-image-button';
 import { randomPrompt } from '@/game/prompts';
-import { deleteFromGallery, openedAt, startGame, useGameStore } from '@/game/store';
-import { confirm } from '@/lib/confirm';
+import { openedAt, setFavorite, setHidden, startGame, useGameStore } from '@/game/store';
 import { goHome } from '@/lib/go-home';
 import type { DrawingView } from '@/remote/api';
 import { drawAgain } from '@/remote/rematch';
@@ -41,10 +40,12 @@ export default function RevealScreen() {
   // Unfold one strip at a time right after a game ends; show it all at once from the gallery.
   const animate = fresh === '1';
 
-  const remove = async () => {
-    if (await confirm('Delete this drawing?', 'It will be removed from this device.', 'Delete')) {
-      deleteFromGallery(game.id);
-      router.back();
+  // Hiding is the gallery's "delete": it can be undone from the Hidden tab, where Delete for good is.
+  const toggleHidden = () => {
+    setHidden(game.id, !game.hidden);
+    if (!game.hidden) {
+      if (router.canGoBack()) router.back();
+      else router.replace('/gallery');
     }
   };
 
@@ -82,7 +83,15 @@ export default function RevealScreen() {
       <View style={styles.smallRow}>
         {!animate && router.canGoBack() && <Button compact label="Back" variant="ghost" onPress={() => router.back()} />}
         <Button compact label="Home" variant="ghost" onPress={() => goHome()} />
-        {!animate && <Button compact label="Delete" variant="ghost" onPress={remove} />}
+        {!animate && (
+          <Button
+            compact
+            label={game.favorite ? '★ Favorite' : '☆ Favorite'}
+            variant="ghost"
+            onPress={() => setFavorite(game.id, !game.favorite)}
+          />
+        )}
+        {!animate && <Button compact label={game.hidden ? 'Unhide' : 'Hide'} variant="ghost" onPress={toggleHidden} />}
         {remote && !animate && (
           <BlockButton compact drawingId={remote.id} artists={remote.artists} onChange={loadRemote} />
         )}
