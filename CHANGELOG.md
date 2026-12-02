@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased (over-the-air update to 0.3.0)
+## 0.3.0 update 2 (over the air, December 2, 2026)
 
 - **16 pen colors,** up from 8: brown, tan, peach, pink, lime, dark green, sky blue and lavender
   join the originals, so people and animals get skin tones and browns. The side panel tightens on
