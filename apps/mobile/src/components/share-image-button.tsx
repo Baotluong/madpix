@@ -1,10 +1,14 @@
-import { useState } from 'react';
+import { type ComponentProps, useState } from 'react';
 
 import { Button } from '@/components/button';
 import { sharePage } from '@/drawing/export-image';
 import type { Game } from '@/game/types';
 
-export function ShareImageButton({ game }: { game: Game }) {
+export function ShareImageButton({
+  game,
+  label = 'Save / share image',
+  ...rest
+}: { game: Game; label?: string } & Omit<ComponentProps<typeof Button>, 'label' | 'onPress'>) {
   const [sharing, setSharing] = useState(false);
   const share = async () => {
     setSharing(true);
@@ -16,5 +20,5 @@ export function ShareImageButton({ game }: { game: Game }) {
       setSharing(false);
     }
   };
-  return <Button label={sharing ? 'Preparing image...' : 'Save / share image'} onPress={share} disabled={sharing} />;
+  return <Button {...rest} label={sharing ? 'Preparing...' : label} onPress={share} disabled={sharing} />;
 }

@@ -1,5 +1,6 @@
 package com.madpix.api.drawing
 
+import com.madpix.api.common.badRequest
 import com.madpix.api.player.CurrentPlayer
 import com.madpix.api.player.Player
 import jakarta.validation.Valid
@@ -12,8 +13,10 @@ import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
+import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
+import java.time.Instant
 
 @RestController
 class DrawingController(private val service: DrawingService) {
@@ -27,6 +30,8 @@ class DrawingController(private val service: DrawingService) {
 
     /** For "Play now" and rematches: an inspo word the app picked, used if the new drawing gets one. */
     data class PromptRequest(@field:Size(max = 30) val prompt: String? = null)
+
+    data class ReactRequest(val taps: Map<String, Int> = emptyMap())
 
     data class BlockRequest(@field:Min(0) @field:Max(3) val position: Int)
 
@@ -58,11 +63,34 @@ class DrawingController(private val service: DrawingService) {
     fun block(@CurrentPlayer me: Player, @PathVariable id: String, @Valid @RequestBody body: BlockRequest) =
         service.block(me, id, body.position)
 
+    @PostMapping("/drawings/{id}/unblock")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun unblock(@CurrentPlayer me: Player, @PathVariable id: String, @Valid @RequestBody body: BlockRequest) =
+        service.unblock(me, id, body.position)
+
+    /** Without [limit], the first 100 (what apps before paging expect). */
     @GetMapping("/drawings")
-    fun list(@CurrentPlayer me: Player) = service.list(me)
+    fun list(
+        @CurrentPlayer me: Player,
+        @RequestParam(required = false) after: String?,
+        @RequestParam(required = false) limit: Int?,
+    ) = service.list(me, after, limit ?: 100)
+
+    /** Reaction chips for up to 50 drawings at once: `?ids=a,b,c`. */
+    @GetMapping("/drawings/reactions")
+    fun reactions(@CurrentPlayer me: Player, @RequestParam ids: List<String>): Map<String, ReactionSummary> {
+        if (ids.size > 50) badRequest("At most 50 drawings at once")
+        return service.reactions(me, ids)
+    }
+
+    /** A batch of emoji taps: `{ "taps": { "🔥": 12, "😂": 3 } }`. */
+    @PostMapping("/drawings/{id}/reactions")
+    fun react(@CurrentPlayer me: Player, @PathVariable id: String, @RequestBody body: ReactRequest) =
+        service.react(me, id, body.taps)
 
     @GetMapping("/drawings/{id}")
-    fun get(@CurrentPlayer me: Player, @PathVariable id: String) = service.get(me, id)
+    fun get(@CurrentPlayer me: Player, @PathVariable id: String, @RequestParam(required = false) since: Instant?) =
+        service.get(me, id, since)
 
     @PostMapping("/drawings/join")
     fun join(@CurrentPlayer me: Player, @Valid @RequestBody body: JoinRequest) = service.join(me, body.code)

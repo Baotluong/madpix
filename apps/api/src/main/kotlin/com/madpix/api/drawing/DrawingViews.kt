@@ -10,6 +10,8 @@ data class ArtistView(
     /** Has folded their strip. */
     val done: Boolean,
     val isMe: Boolean,
+    /** I blocked this artist, so the app offers Unblock instead of Block. Never says who blocked me. */
+    val blockedByMe: Boolean,
 )
 
 /** A drawing as one player sees it. Only ever holds what that player is allowed to see. */
@@ -34,12 +36,23 @@ data class DrawingView(
     val sliver: List<Stroke>?,
     /** Only once finished: every strip, top to bottom. */
     val strips: List<List<Stroke>>?,
+    /** My own strip, once I've folded it and until the drawing is finished (then it's in [strips]). */
+    val myStrip: List<Stroke>?,
     /** Public drawings and rematches: when the current artist loses their spot if they haven't folded. */
     val turnEndsAt: Instant?,
     /** Set on a rematch: the drawing it came from. */
     val rematchOf: String?,
     val createdAt: Instant,
     val finishedAt: Instant?,
+    /** Only once finished: the reaction chips. */
+    val reactions: ReactionSummary?,
+    /** Only once finished, and not in lists: everyone's reactions, for the replay button. */
+    val replay: List<String>?,
+    /**
+     * Asked for with `?since=` (when I last opened it): only other people's reactions since then,
+     * to float up on their own as the drawing opens. Empty when nothing's new.
+     */
+    val replayNew: List<String>?,
 ) {
     enum class Status { DRAWING, FINISHED }
 }

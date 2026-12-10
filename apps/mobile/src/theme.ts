@@ -15,17 +15,31 @@ export const colors = {
   danger: '#C62828',
 };
 
-/** Pen colors. The eraser paints with the paper color. */
-export const PALETTE = [
-  '#1B1B1B',
-  '#8A8A8A',
-  '#E53935',
-  '#FB8C00',
-  '#FDD835',
-  '#43A047',
-  '#1E88E5',
-  '#8E24AA',
-];
+/**
+ * Pen colors, in hue order so both the 8-wide rows and the side panel's 4-wide grid read well.
+ * Includes browns and skin tones, which drawings of people and animals need. No white: on the
+ * paper it would look like the eraser (which paints with the paper color).
+ */
+export const PALETTE_NAMED = [
+  ['#1B1B1B', 'Black'],
+  ['#8A8A8A', 'Gray'],
+  ['#6D4C41', 'Brown'],
+  ['#C68B59', 'Tan'],
+  ['#E53935', 'Red'],
+  ['#F06292', 'Pink'],
+  ['#FB8C00', 'Orange'],
+  ['#F5C6A5', 'Peach'],
+  ['#FDD835', 'Yellow'],
+  ['#C0CA33', 'Lime'],
+  ['#43A047', 'Green'],
+  ['#1B5E20', 'Dark green'],
+  ['#4FC3F7', 'Sky blue'],
+  ['#1E88E5', 'Blue'],
+  ['#8E24AA', 'Purple'],
+  ['#CE93D8', 'Lavender'],
+] as const;
+
+export const PALETTE: string[] = PALETTE_NAMED.map(([hex]) => hex);
 
 /** Pen sizes in section units (small, medium, large). */
 export const SIZES = [6, 14, 30];

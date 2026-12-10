@@ -1,7 +1,15 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore } from 'react';
 
-import { ApiError, request, type DrawingView, type InviteView, type Method, type PlayerView } from './api';
+import {
+  ApiError,
+  request,
+  type DrawingView,
+  type InviteView,
+  type Method,
+  type PlayerView,
+  type ReactionSummary,
+} from './api';
 import { randomArtistName } from './names';
 import type { Stroke } from '@/game/types';
 
@@ -59,6 +67,14 @@ export function usePlayer() {
   );
 }
 
+/** The session right now, outside React. */
+usePlayer.current = () => state.session;
+
+/** Where the API should send this phone's notifications. */
+export async function setPushToken(pushToken: string) {
+  await authed<PlayerView>('PATCH', '/players/me', { pushToken });
+}
+
 /** Changes the artist name (creating this device's player if it hasn't played online yet). */
 export async function setPlayerName(name: string) {
   const trimmed = name.trim();
@@ -94,11 +110,20 @@ async function authed<T>(method: Method, path: string, body?: unknown): Promise<
 let skipping: Promise<unknown> = Promise.resolve();
 
 export const api = {
-  myDrawings: async () => {
+  /** My drawings, unfinished first: 30 at a time, [after] being the last id of the previous page. */
+  myDrawings: async (after?: string) => {
     await skipping;
-    return authed<DrawingView[]>('GET', '/drawings');
+    return authed<DrawingView[]>('GET', `/drawings?limit=30${after ? `&after=${encodeURIComponent(after)}` : ''}`);
   },
-  drawing: (id: string) => authed<DrawingView>('GET', `/drawings/${id}`),
+  /** A batch of emoji taps on a finished drawing, like { '🔥': 12 }. Returns the new chips. */
+  react: (id: string, taps: Record<string, number>) =>
+    authed<ReactionSummary>('POST', `/drawings/${id}/reactions`, { taps }),
+  /** Chips for up to 50 drawings at once (skips any I'm not in). */
+  reactions: (ids: string[]) =>
+    authed<Record<string, ReactionSummary>>('GET', `/drawings/reactions?ids=${ids.map(encodeURIComponent).join(',')}`),
+  /** One drawing. [since] (ms) is when I last opened it, so replayNew has what's new to me. */
+  drawing: (id: string, since?: number) =>
+    authed<DrawingView>('GET', `/drawings/${id}${since ? `?since=${new Date(since).toISOString()}` : ''}`),
   create: (artistCount: number, prompt: string | null, isPublic: boolean) =>
     authed<DrawingView>('POST', '/drawings', { artistCount, prompt, public: isPublic }),
   /** A public drawing where it's my turn now, or a new one. [prompt] is used if a new one gets inspo. */
@@ -112,6 +137,7 @@ export const api = {
     return done;
   },
   block: (id: string, position: number) => authed<null>('POST', `/drawings/${id}/block`, { position }),
+  unblock: (id: string, position: number) => authed<null>('POST', `/drawings/${id}/unblock`, { position }),
   join: (code: string) => authed<DrawingView>('POST', '/drawings/join', { code }),
   submitStrip: (id: string, strokes: Stroke[]) =>
     authed<DrawingView>('POST', `/drawings/${id}/strip`, { strokes }),

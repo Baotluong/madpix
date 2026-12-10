@@ -2,15 +2,18 @@ import Constants from 'expo-constants';
 import { Image } from 'expo-image';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import Animated, { FadeIn } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
 import { IntroCard } from '@/components/mode-intro';
 import { NameChip } from '@/components/name-chip';
+import { needsMe, NeedsYou } from '@/components/needs-you';
 import { randomPrompt } from '@/game/prompts';
-import { markIntroSeen, useGameStore } from '@/game/store';
+import { isOutOfGallery, markIntroSeen, newReactions, useGameStore } from '@/game/store';
 import { notify } from '@/lib/confirm';
+import type { DrawingView } from '@/remote/api';
 import { api, ensurePlayer, usePlayer } from '@/remote/session';
 import { colors } from '@/theme';
 
@@ -20,10 +23,12 @@ const BUILD = [Constants.expoConfig?.version, Constants.expoConfig?.extra?.commi
 export default function Home() {
   const ready = useGameStore((s) => s.ready);
   const current = useGameStore((s) => s.current);
-  const galleryCount = useGameStore((s) => s.gallery.length);
+  const galleryCount = useGameStore((s) => s.gallery.filter((g) => !g.hidden).length);
   const seen = useGameStore((s) => s.seenRemote);
   const playIntroSeen = useGameStore((s) => s.seenIntros.includes('play'));
   const { session } = usePlayer();
+  // The elephant stays put when the cards show up under it; it only shrinks on short screens.
+  const elephantH = Math.min(120, Math.round(useWindowDimensions().height * 0.24));
   const [finding, setFinding] = useState(false);
   const [playIntro, setPlayIntro] = useState(false);
 
@@ -41,17 +46,31 @@ export default function Home() {
     }
   };
   const onPlayNow = () => (playIntroSeen ? playNow() : setPlayIntro(true));
-  // Friend drawings waiting on me: my turn, or finished and not unfolded yet.
-  const [needsMe, setNeedsMe] = useState(0);
+  // Online drawings waiting on me: my turn, or finished and not unfolded yet.
+  const [waiting, setWaiting] = useState<DrawingView[]>([]);
+  // Finished drawings with reactions I haven't seen yet (scrolling past them in the gallery clears it).
+  const [galleryNew, setGalleryNew] = useState(false);
   useFocusEffect(
     useCallback(() => {
-      if (!session) return;
+      if (!session) {
+        setWaiting([]);
+        return;
+      }
       let live = true;
       api
         .myDrawings()
         .then((ds) => {
-          const n = ds.filter((d) => d.myTurn || (d.status === 'FINISHED' && !seen.includes(d.id))).length;
-          if (live) setNeedsMe(n);
+          if (!live) return;
+          setWaiting(ds.filter((d) => needsMe(d, seen)));
+          setGalleryNew(
+            ds.some(
+              (d) =>
+                d.status === 'FINISHED' &&
+                seen.includes(d.id) &&
+                !isOutOfGallery(d.id) &&
+                Object.keys(newReactions(d.id, d.reactions?.counts)).length > 0,
+            ),
+          );
         })
         .catch(() => {});
       return () => {
@@ -64,8 +83,19 @@ export default function Home() {
     <View style={styles.screen}>
       <SafeAreaView edges={['top', 'bottom', 'left']} style={styles.hero}>
         <Text style={styles.title}>MadPix</Text>
-        <Image source={require('@/assets/images/elephant.png')} style={styles.elephant} contentFit="contain" />
-        <Text style={styles.tagline}>Fold the page. Draw your part. Unfold something mad.</Text>
+        <Image
+          source={require('@/assets/images/elephant.png')}
+          style={{ width: elephantH * (260 / 120), height: elephantH }}
+          contentFit="contain"
+        />
+        {/* Online drawings load a moment after the screen, so the cards fade in where the tagline was. */}
+        {waiting.length > 0 ? (
+          <Animated.View key="waiting" entering={FadeIn.duration(250)} style={styles.below}>
+            <NeedsYou drawings={waiting} />
+          </Animated.View>
+        ) : (
+          <Text style={styles.tagline}>Fold the page. Draw your part. Unfold something mad.</Text>
+        )}
       </SafeAreaView>
 
       <SafeAreaView edges={['top', 'bottom', 'right']} style={styles.actions}>
@@ -77,7 +107,7 @@ export default function Home() {
           disabled={finding}
         />
         <Button
-          label={needsMe ? `Send around (${needsMe} waiting on you)` : 'Send around'}
+          label="Send around"
           sublabel="Online, friends"
           variant="secondary"
           onPress={() => router.push('/friends')}
@@ -91,6 +121,7 @@ export default function Home() {
         />
         <Button
           label={galleryCount ? `Gallery (${galleryCount})` : 'Gallery'}
+          sublabel={galleryNew ? 'New reactions' : undefined}
           variant="ghost"
           onPress={() => router.push('/gallery')}
         />
@@ -123,7 +154,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
   },
   title: { fontSize: 52, fontWeight: '900', color: colors.card, fontStyle: 'italic', letterSpacing: -1 },
-  elephant: { width: 260, height: 120 },
+  below: { alignSelf: 'stretch' },
   tagline: { fontSize: 17, color: colors.card, textAlign: 'center', lineHeight: 24 },
   actions: { flex: 2, justifyContent: 'center', padding: 24, gap: 10, maxWidth: 420 },
   build: { position: 'absolute', right: 12, bottom: 8, fontSize: 11, color: colors.muted, opacity: 0.7 },

@@ -6,7 +6,7 @@ permalink: /privacy/
 
 # Privacy policy
 
-*Last updated: November 21, 2026*
+*Last updated: December 10, 2026*
 
 MadPix has no accounts. You don't give us an email address, phone number or password, and we
 don't use ads, analytics or tracking. This page explains the little we do keep.
@@ -32,6 +32,8 @@ To let artists draw on their own phones, our server keeps:
   turn.
 - **Reports** you send about a drawing.
 - **Blocks:** which artists you blocked, so you're never put in a drawing with them again.
+- **Reactions:** the emojis you react with on finished drawings. The other artists in that
+  drawing see how many people picked each emoji, not who picked it.
 
 Our server also sees your device's IP address with each request. We use it only to stop
 too many requests from one place. It stays in memory for about an hour and is never written to
@@ -57,7 +59,8 @@ In the app, open **Send around** and tap **Delete my online data**. This:
 
 - removes your name, login key, push token and your blocks from our server;
 - takes you out of drawings you haven't drawn in yet (drawings with only you in them are deleted);
-- keeps strips you already drew in friends' drawings, but shown as "Deleted artist".
+- keeps strips you already drew in friends' drawings, but shown as "Deleted artist", and keeps
+  your reactions in the emoji counts.
 
 Can't use the app? Email {{ site.contact_email }} with the name you drew as and an invite code
 from one of your drawings, and we'll delete it for you.

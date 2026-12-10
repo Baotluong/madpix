@@ -37,6 +37,10 @@ class DrawingService(
     @Value("\${madpix.turn-timeout:PT12H}") private val turnTimeout: Duration,
     /** How often "Play now" starts a new drawing even when there's one to join, so it's not always the same few players starting. */
     @Value("\${madpix.play-now.create-chance:0.2}") private val createChance: Double,
+    /** After telling an artist "someone reacted", wait this long before telling them again. */
+    @Value("\${madpix.reaction-push-cooldown:PT3H}") private val reactionPushCooldown: Duration,
+    /** Each player reacts in one go: taps are taken for this long after their first one. */
+    @Value("\${madpix.reaction-window:PT10M}") private val reactionWindow: Duration,
 ) {
     private val random = Random.Default
 
@@ -162,6 +166,15 @@ class DrawingService(
         drawings.insertBlock(me.id, target.playerId, clock.instant())
     }
 
+    /** Undoes [block]: the artist in [position] can share public drawings and rematches with me again. */
+    @Transactional
+    fun unblock(me: Player, id: String, position: Int) {
+        val seats = drawings.seats(id)
+        if (seats.none { it.playerId == me.id }) notFound("No such drawing")
+        val target = seats.find { it.position == position } ?: notFound("Nobody is in that spot")
+        drawings.deleteBlock(me.id, target.playerId)
+    }
+
     /**
      * Takes away turns that ran past [turnTimeout] in public drawings and rematches. The spot
      * opens up again (with an invite code), later artists move up, and a drawing left empty is
@@ -180,18 +193,71 @@ class DrawingService(
         }
     }
 
-    fun list(me: Player): List<DrawingView> {
-        val rows = drawings.findForPlayer(me.id, limit = 100)
-        val seatsByDrawing = drawings.seats(rows.map { it.id }).groupBy { it.drawingId }
-        return rows.map { view(it, seatsByDrawing[it.id].orEmpty(), me, withStrokes = false) }
+    /** My drawings, a page at a time: [after] is the id of the last drawing on the previous page. */
+    fun list(me: Player, after: String? = null, limit: Int = 100): List<DrawingView> {
+        val afterRow = after?.let { drawings.find(it) ?: badRequest("No such drawing to page after") }
+        val rows = drawings.findForPlayer(me.id, limit.coerceIn(1, 100), afterRow)
+        val ids = rows.map { it.id }
+        val seatsByDrawing = drawings.seats(ids).groupBy { it.drawingId }
+        val reactionsByDrawing = drawings.reactions(ids).groupBy { it.drawingId }
+        val blocked = drawings.blockedBy(me.id)
+        return rows.map {
+            view(
+                it,
+                seatsByDrawing[it.id].orEmpty(),
+                me,
+                withStrokes = false,
+                blocked = blocked,
+                reactionRows = reactionsByDrawing[it.id].orEmpty(),
+            )
+        }
     }
 
-    fun get(me: Player, id: String): DrawingView {
+    /**
+     * Adds a batch of emoji taps to a finished drawing I'm in. My first reaction tells the other
+     * artists (at most once per [reactionPushCooldown] each), so they know to come back.
+     */
+    @Transactional
+    fun react(me: Player, id: String, taps: Map<String, Int>): ReactionSummary {
+        val d = drawings.find(id) ?: notFound("No such drawing")
+        val seats = drawings.seats(id)
+        if (seats.none { it.playerId == me.id }) notFound("No such drawing")
+        if (d.finishedAt == null) conflict("Reactions open once the drawing is finished")
+        val batch = taps.filterValues { it > 0 }
+        if (batch.isEmpty()) badRequest("No reactions")
+        batch.forEach { (emoji, n) ->
+            if (emoji !in Reactions.EMOJIS) badRequest("Unknown reaction")
+            if (n > Reactions.MAX_BATCH) badRequest("Too many taps at once")
+        }
+        val now = clock.instant()
+        val firstAt = drawings.firstReaction(id, me.id)
+        if (firstAt != null && now > firstAt + reactionWindow) conflict("You've already reacted to this drawing")
+        val first = firstAt == null
+        batch.forEach { (emoji, n) -> drawings.addTaps(id, me.id, emoji, n, now) }
+        if (first) {
+            val tell = drawings.claimReactionPushes(id, me.id, now - reactionPushCooldown, now)
+            val emoji = topTwo(drawings.reactions(listOf(id)).filter { it.playerId == me.id }).first()
+            if (tell.isNotEmpty()) events.publishEvent(ArtistReacted(id, tell, me.name, emoji))
+        }
+        return ReactionSummary.of(drawings.reactions(listOf(id)), me.id, seats.map { it.playerId }.toSet())
+    }
+
+    /** Reaction chips for the drawings the app's gallery is about to show. Skips drawings I'm not in. */
+    fun reactions(me: Player, ids: List<String>): Map<String, ReactionSummary> {
+        val seatsByDrawing = drawings.seats(ids).groupBy { it.drawingId }.filterValues { s -> s.any { it.playerId == me.id } }
+        val rows = drawings.reactions(seatsByDrawing.keys).groupBy { it.drawingId }
+        return seatsByDrawing.mapValues { (id, seats) ->
+            ReactionSummary.of(rows[id].orEmpty(), me.id, seats.map { it.playerId }.toSet())
+        }
+    }
+
+    /** One drawing. With [since] (when I last opened it), [DrawingView.replayNew] has what's new to me. */
+    fun get(me: Player, id: String, since: Instant? = null): DrawingView {
         val d = drawings.find(id) ?: notFound("No such drawing")
         val seats = drawings.seats(id)
         // Private drawings are invisible to anyone who hasn't joined.
         if (seats.none { it.playerId == me.id }) notFound("No such drawing")
-        return view(d, seats, me)
+        return view(d, seats, me, since = since)
     }
 
     /** Folds my strip. Then it's the next artist's turn, or the drawing is done. */
@@ -320,13 +386,22 @@ class DrawingService(
         }
     }
 
-    private fun view(d: DrawingRow, seats: List<SeatRow>, me: Player, withStrokes: Boolean = true): DrawingView {
+    private fun view(
+        d: DrawingRow,
+        seats: List<SeatRow>,
+        me: Player,
+        withStrokes: Boolean = true,
+        blocked: Set<String> = drawings.blockedBy(me.id),
+        reactionRows: List<ReactionRow>? = null,
+        since: Instant? = null,
+    ): DrawingView {
         val mine = seats.first { it.playerId == me.id }
         val turn = seats.count { it.submittedAt != null }
         val finished = d.finishedAt != null
         val myTurn = !finished && mine.position == turn
         val byPosition = seats.associateBy { it.position }
         val current = byPosition[turn]
+        val reactions = if (finished) reactionRows ?: drawings.reactions(listOf(d.id)) else null
         return DrawingView(
             id = d.id,
             visibility = d.visibility,
@@ -344,6 +419,7 @@ class DrawingService(
                     joined = seat != null,
                     done = seat?.submittedAt != null,
                     isMe = seat?.playerId == me.id,
+                    blockedByMe = seat != null && seat.playerId in blocked,
                 )
             },
             myPosition = mine.position,
@@ -355,10 +431,18 @@ class DrawingService(
                 null
             },
             strips = if (withStrokes && finished) seats.map(::strokesOf) else null,
+            myStrip = if (withStrokes && !finished && mine.submittedAt != null) strokesOf(mine) else null,
             turnEndsAt = if (d.timed && !finished && current != null) turnStart(d, current) + turnTimeout else null,
             rematchOf = d.rematchOf,
             createdAt = d.createdAt,
             finishedAt = d.finishedAt,
+            reactions = reactions?.let { ReactionSummary.of(it, me.id, seats.map { s -> s.playerId }.toSet()) },
+            replay = if (withStrokes && reactions != null) replayOf(reactions) else null,
+            replayNew = if (withStrokes && reactions != null && since != null) {
+                replayOf(reactions.filter { it.playerId != me.id && it.updatedAt > since })
+            } else {
+                null
+            },
         )
     }
 

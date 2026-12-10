@@ -24,7 +24,7 @@ Needs JDK 21. Gradle comes with the project.
    gets a push. If their spot isn't taken yet, the drawing waits until someone joins.
 5. After the last strip, everyone gets a push and `GET /drawings/{id}` returns all strips.
 
-The next artist only ever receives the **sliver**: the bottom 10% of the strip above,
+The next artist only ever receives the **sliver**: the bottom 15% of the strip above,
 with strokes cut at the band's edge on the server (`drawing/Sliver.kt`). The full strip
 never reaches their phone.
 
@@ -35,12 +35,15 @@ never reaches their phone.
 | `DELETE` | `/players/me` | "Delete my data": leave unfinished drawings, wipe name, push token and login |
 | `POST` | `/drawings` | Start a drawing (`artistCount` 2–4, optional `prompt`, `public`) |
 | `POST` | `/drawings/play-now` | A spot in a public drawing where it's my turn now, or a new public drawing |
-| `GET` | `/drawings` | My drawings, most recent first |
+| `GET` | `/drawings` | My drawings, unfinished first then newest. `?limit=30&after=<id>` pages through them; without `limit`, the first 100 |
+| `GET` | `/drawings/reactions?ids=a,b` | Reaction chips for up to 50 of my drawings |
 | `GET` | `/drawings/{id}` | One drawing, as I'm allowed to see it |
 | `POST` | `/drawings/join` | Join with `{ code }` |
 | `POST` | `/drawings/{id}/strip` | Fold my strip: `{ strokes }` |
+| `POST` | `/drawings/{id}/reactions` | Emoji taps on a finished drawing: `{ "taps": { "🔥": 12 } }` |
 | `POST` | `/drawings/{id}/report` | Flag a drawing I'm in (`{ reason }` optional); logged as a warning |
 | `POST` | `/drawings/{id}/block` | Never share a public drawing or rematch with the artist at `{ position }` again |
+| `POST` | `/drawings/{id}/unblock` | Undo a block on the artist at `{ position }` |
 | `POST` | `/drawings/{id}/rematch` | "Draw again": one new private drawing with the same artists, asker first |
 | `GET` | `/invites/{code}` | Peek at a drawing before joining |
 | `GET` | `/healthz` | Health check |
@@ -97,6 +100,32 @@ from scratch instead, and that first request waits about 15 seconds.
 
 SQLite allows one writer, so the app runs on a single machine with one database
 connection. That also makes joining and folding strictly one-at-a-time.
+
+## Reactions
+
+Finished drawings take six emoji reactions, each with its own meaning: 🔥 great, 🥰 love it,
+😂 funny, 👏 impressive, 🤔 confusing, 💩 bad. They all count the same for now; a gloriously bad
+drawing deserves to rank too.
+
+- The app sends taps in batches. Each player's taps per emoji are capped at 30
+  (`Reactions.MAX_TAPS`), so spamming is fun but can't inflate anything.
+- A person's reaction is their **top two** emojis by taps, so mixed feelings count. It's just the
+  top one if that's all they used, or if it has more than three times the taps of the second
+  (`Reactions.DOMINANT_RATIO`): 100 🔥 and a stray 💩 is a 🔥 vote, 3 🔥 and 1 💩 is mixed. Ties go to a pick that looks
+  random but never changes.
+- Chips count **people**, not taps: `🔥 3` means 🔥 is in three players' top two.
+- For ranking later, `scoreOf` gives every person 2 points: one to each of their top two, or both
+  to their only one. See the roadmap: leaderboards will be recounted on a schedule and stored,
+  never computed on load.
+- Each player reacts in one go: taps are taken for 10 minutes after their first one
+  (`madpix.reaction-window`), then `409`. The app hides the buttons once you leave the drawing.
+- Opening a drawing returns a `replay` for the app's replay button: up to 5 emojis per person, in
+  their own mix, at most 40. Ten people make a bigger storm than one person spamming.
+  `GET /drawings/{id}?since=<when I last opened it>` also returns `replayNew`: only other
+  people's reactions since then, which the app floats up on its own.
+- An artist's first reaction pushes "Ann reacted 🔥" to the other artists, at most once every
+  3 hours each (`madpix.reaction-push-cooldown`). The app's Your move uses `artistsReactedAt`
+  the same way.
 
 ## Public drawings
 

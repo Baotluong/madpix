@@ -39,6 +39,8 @@ export type ArtistView = {
   joined: boolean;
   done: boolean;
   isMe: boolean;
+  /** I blocked this artist. Missing from APIs older than the Unblock button. */
+  blockedByMe?: boolean;
 };
 
 export type DrawingView = {
@@ -60,12 +62,29 @@ export type DrawingView = {
   sliver: Stroke[] | null;
   /** Only once finished. */
   strips: Stroke[][] | null;
+  /** My own strip, once I've folded it, until the drawing is finished. */
+  myStrip: Stroke[] | null;
   /** Public drawings and rematches: when the current artist loses their spot if they haven't folded. */
   turnEndsAt: string | null;
   /** Set on a rematch: the drawing it came from. */
   rematchOf: string | null;
   createdAt: string;
   finishedAt: string | null;
+  /** Only once finished. Missing from APIs older than reactions. */
+  reactions?: ReactionSummary | null;
+  /** Only once finished, and not in lists: everyone's reactions, for the replay button. */
+  replay?: string[] | null;
+  /** Asked for with the time I last opened it: other people's reactions since then. */
+  replayNew?: string[] | null;
+};
+
+/** One chip: how many people reacted with [emoji], and whether I'm one of them. */
+export type ReactionCount = { emoji: string; people: number; mine: boolean };
+
+export type ReactionSummary = {
+  counts: ReactionCount[];
+  /** The latest first reaction from another artist; Your move brings the drawing back for it. */
+  artistsReactedAt: string | null;
 };
 
 export type InviteView = {

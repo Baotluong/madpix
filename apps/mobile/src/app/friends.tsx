@@ -12,6 +12,7 @@ import { randomPrompt } from '@/game/prompts';
 import { useGameStore } from '@/game/store';
 import { type DrawingView } from '@/remote/api';
 import { confirm, notify } from '@/lib/confirm';
+import { openNotificationSettings, pushSupported } from '@/remote/push';
 import { api, deleteMyData, ensurePlayer, usePlayer } from '@/remote/session';
 import { statusLine } from '@/remote/to-game';
 import { colors } from '@/theme';
@@ -131,26 +132,26 @@ export default function Friends() {
                 trackColor={{ true: colors.brand, false: colors.line }}
                 thumbColor={colors.card}
               />
-              <Text style={styles.inspoLabel}>Show inspo</Text>
-              {inspoOn && (
-                <>
-                  <TextInput
-                    style={[styles.input, styles.inspo]}
-                    value={prompt}
-                    onChangeText={setPrompt}
-                    maxLength={30}
-                    placeholder="Type your own"
-                    placeholderTextColor={colors.muted}
-                    autoCapitalize="none"
-                  />
-                  <DieButton
-                    label="Random inspo word"
-                    background={colors.bg}
-                    onPress={() => setPrompt(randomPrompt(prompt))}
-                  />
-                </>
-              )}
+              <Text style={styles.inspoLabel}>Show inspo?</Text>
             </View>
+            {inspoOn && (
+              <View style={styles.row}>
+                <TextInput
+                  style={[styles.input, styles.inspo]}
+                  value={prompt}
+                  onChangeText={setPrompt}
+                  maxLength={30}
+                  placeholder="Type your own"
+                  placeholderTextColor={colors.muted}
+                  autoCapitalize="none"
+                />
+                <DieButton
+                  label="Random inspo word"
+                  background={colors.bg}
+                  onPress={() => setPrompt(randomPrompt(prompt))}
+                />
+              </View>
+            )}
             <View style={styles.row}>
               <Switch
                 value={isPublic}
@@ -158,10 +159,7 @@ export default function Friends() {
                 trackColor={{ true: colors.brand, false: colors.line }}
                 thumbColor={colors.card}
               />
-              <Text style={styles.inspoLabel}>Public</Text>
-              <Text style={styles.muted} numberOfLines={1}>
-                {isPublic ? 'Anyone can join through Play now' : 'Only people with the code'}
-              </Text>
+              <Text style={styles.inspoLabel}>Public drawing?</Text>
             </View>
             <Button label={busy === 'start' ? 'Starting...' : 'Start drawing'} onPress={start} disabled={!!busy} />
             {error?.where === 'start' && <Text style={styles.error}>{error.message}</Text>}
@@ -193,7 +191,7 @@ export default function Friends() {
         {(active.length > 0 || loading || error?.where === 'list') && (
           <View style={styles.listBlock}>
             <View style={styles.row}>
-              <Text style={styles.title}>Your drawings</Text>
+              <Text style={styles.title}>Your open drawings</Text>
               {loading && <ActivityIndicator color={colors.brand} />}
             </View>
             {error?.where === 'list' && <Text style={styles.error}>{error.message}</Text>}
@@ -207,7 +205,12 @@ export default function Friends() {
         <Text style={styles.rulesLine}>
           By playing you agree to the rules: be kind, no hateful, sexual or violent drawings or names.
         </Text>
-        <LegalLinks extra={session ? [{ label: 'Delete my online data', onPress: deleteData }] : []} />
+        <LegalLinks
+          extra={[
+            ...(pushSupported ? [{ label: 'Notifications', onPress: openNotificationSettings }] : []),
+            ...(session ? [{ label: 'Delete my online data', onPress: deleteData }] : []),
+          ]}
+        />
       </ScrollView>
     </SafeAreaView>
   );

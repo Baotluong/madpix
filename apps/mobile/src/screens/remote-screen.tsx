@@ -6,20 +6,24 @@ import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-nat
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { BlockButton } from '@/components/block-button';
+import { ReactionBar } from '@/components/reactions';
 import { Button } from '@/components/button';
 import { CoverScreen } from '@/components/cover-screen';
+import { MyStripButton } from '@/components/strip-preview';
 import { ShareImageButton } from '@/components/share-image-button';
 import type { Stroke } from '@/game/types';
 import type { DrawingView } from '@/remote/api';
 import { clearDraft, loadDraft, saveDraft } from '@/remote/drafts';
 import { INVITE_LABEL, shareInvite } from '@/remote/invite';
 import { drawAgain } from '@/remote/rematch';
+import { enablePush } from '@/remote/push';
 import { reportDrawing } from '@/remote/report';
-import { saveRemoteToGallery } from '@/game/store';
+import { isRemoteSeen, openedAt, saveRemoteToGallery } from '@/game/store';
 import { api, usePlayer } from '@/remote/session';
 import { toGame, untilLabel } from '@/remote/to-game';
 import { colors } from '@/theme';
 import { DrawingBoard } from './drawing-board';
+import { unfoldSchedule } from '@/drawing/unfolding-page';
 import { RevealView } from './reveal-view';
 
 /** How often to check for news while waiting on someone else. Push notifications come later. */
@@ -34,15 +38,17 @@ export default function RemoteScreen() {
   const [error, setError] = useState<string | null>(null);
   const [drawing, setDrawing] = useState(false);
   const [draft, setDraft] = useState<Stroke[] | null>(null);
-  // Unfold strip by strip only if the page finished while this screen was open.
   const [justFinished, setJustFinished] = useState(false);
   const [rematching, setRematching] = useState(false);
 
   const load = useCallback(async () => {
     try {
-      const next = await api.drawing(id);
+      const next = await api.drawing(id, openedAt(id));
       setView((prev) => {
-        if (prev && prev.status !== 'FINISHED' && next.status === 'FINISHED') setJustFinished(true);
+        // Unfold strip by strip when the page finishes while open here, or the first time a
+        // finished page is opened on this device (from Your move, say).
+        const unfolding = prev ? prev.status !== 'FINISHED' : !isRemoteSeen(id);
+        if (unfolding && next.status === 'FINISHED') setJustFinished(true);
         return next;
       });
       setError(null);
@@ -129,24 +135,35 @@ export default function RemoteScreen() {
   if (view.status === 'FINISHED') {
     const game = toGame(view);
     return (
-      <RevealView game={game} animate={justFinished}>
-        <Button
-          label={rematching ? 'Starting...' : 'Draw again, same artists'}
-          disabled={rematching}
-          onPress={async () => {
-            setRematching(true);
-            await drawAgain(id);
-            setRematching(false);
-          }}
-        />
-        <ShareImageButton game={game} />
-        <Button label="Back" variant="secondary" onPress={() => router.back()} />
-        <Text style={styles.savedNote}>Saved to your gallery.</Text>
+      <RevealView
+        game={game}
+        animate={justFinished}
+        footer={
+          <ReactionBar
+            drawingId={id}
+            summary={view.reactions}
+            replay={view.replay}
+            replayNew={view.replayNew}
+            replayDelay={justFinished ? unfoldSchedule(game).total + 300 : 400}
+          />
+        }>
         <View style={styles.row}>
-          <Button label="Report" variant="ghost" onPress={() => reportDrawing(id)} style={{ flex: 1 }} />
-          <View style={{ flex: 1 }}>
-            <BlockButton drawingId={id} artists={view.artists} />
-          </View>
+          <Button
+            compact
+            label={rematching ? 'Starting...' : 'Draw again'}
+            disabled={rematching}
+            style={{ flex: 1 }}
+            onPress={async () => {
+              setRematching(true);
+              await drawAgain(id);
+              setRematching(false);
+            }}
+          />
+          <ShareImageButton compact game={game} label="Share" variant="secondary" style={{ flex: 1 }} />
+        </View>
+        <View style={styles.smallRow}>
+          <Button compact label="Report" variant="ghost" onPress={() => reportDrawing(id)} />
+          <BlockButton compact drawingId={id} artists={view.artists} onChange={load} />
         </View>
       </RevealView>
     );
@@ -163,6 +180,8 @@ export default function RemoteScreen() {
           onDraft={(strokes) => saveDraft(id, strokes)}
           onDone={async (strokes) => {
             const next = await api.submitStrip(id, strokes);
+            // Now they're waiting on others: the natural moment to offer "tell me when it's my turn".
+            if (next.status !== 'FINISHED') enablePush({ ask: true });
             clearDraft(id);
             setDraft(null);
             setDrawing(false);
@@ -240,8 +259,9 @@ export default function RemoteScreen() {
         <View style={styles.row}>
           <Button label="Back" variant="ghost" onPress={() => router.back()} />
           <Button label="Refresh" variant="ghost" onPress={load} />
+          {view.myStrip && <MyStripButton strokes={view.myStrip} unitsH={view.stripH} />}
           <Button label="Report" variant="ghost" onPress={() => reportDrawing(id)} />
-          <BlockButton drawingId={id} artists={view.artists} />
+          <BlockButton drawingId={id} artists={view.artists} onChange={load} />
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -303,6 +323,7 @@ const styles = StyleSheet.create({
   artist: { fontSize: 16, color: colors.muted },
   artistNow: { color: colors.ink, fontWeight: '700' },
   row: { flexDirection: 'row', gap: 12 },
+  smallRow: { flexDirection: 'row', justifyContent: 'center', gap: 8 },
   inviteCard: {
     backgroundColor: colors.card,
     borderRadius: 16,
@@ -320,5 +341,4 @@ const styles = StyleSheet.create({
     color: colors.ink,
   },
   lightGhost: { opacity: 0.9 },
-  savedNote: { fontSize: 13, color: colors.muted, textAlign: 'center' },
 });

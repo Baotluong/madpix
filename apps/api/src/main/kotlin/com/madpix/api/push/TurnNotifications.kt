@@ -1,5 +1,6 @@
 package com.madpix.api.push
 
+import com.madpix.api.drawing.ArtistReacted
 import com.madpix.api.drawing.DrawingFinished
 import com.madpix.api.drawing.TurnStarted
 import com.madpix.api.player.PlayerRepository
@@ -26,6 +27,22 @@ class TurnNotifications(private val players: PlayerRepository, private val push:
                 ),
             ),
         )
+    }
+
+    @Async
+    @TransactionalEventListener
+    fun onArtistReacted(e: ArtistReacted) {
+        val messages = players.findByIds(e.playerIds).mapNotNull { p ->
+            p.pushToken?.let {
+                PushMessage(
+                    to = it,
+                    title = "${e.artist} reacted ${e.emoji}",
+                    body = "Come see what everyone thought of your drawing.",
+                    data = mapOf("drawingId" to e.drawingId),
+                )
+            }
+        }
+        push.send(messages)
     }
 
     @Async

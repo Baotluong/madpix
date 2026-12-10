@@ -2,7 +2,7 @@
   "expo": {
     "name": "MadPix",
     "slug": "madpix",
-    "version": "0.2.0",
+    "version": "0.3.0",
     "orientation": "landscape",
     "icon": "./assets/images/icon.png",
     "scheme": "madpix",
@@ -30,6 +30,13 @@
         }
       ],
       "expo-sharing",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/images/notification-icon.png",
+          "color": "#5B8DE6"
+        }
+      ],
       "./plugins/with-android-build-settings"
     ],
     "experiments": {
@@ -44,6 +51,10 @@
       "eas": {
         "projectId": "bdf1bb8a-b622-496c-b9f9-6bf1c3b453b3"
       }
+    },
+    "runtimeVersion": "1",
+    "updates": {
+      "url": "https://u.expo.dev/bdf1bb8a-b622-496c-b9f9-6bf1c3b453b3"
     }
   }
 }

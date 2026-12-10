@@ -1,6 +1,6 @@
 # Google Play: store listing and App content answers
 
-Drafts to paste into Play Console. They match the app as of version code 7 (Nov 2026) and the
+Drafts to paste into Play Console. They match the app as of 0.3.0 with its over-the-air updates (December 2026) and the
 privacy policy at https://baotluong.github.io/madpix/privacy/. If the app starts collecting
 something new (push notifications, accounts, analytics), update the privacy policy and the Data
 safety answers together.
@@ -28,21 +28,26 @@ MadPix is a drawing game for friends, based on the old fold-the-paper game exqui
 
 Each artist draws one strip of the picture. You only see a thin sliver of the strip before yours, so you have to guess what's going on and keep it going. When the last artist finishes, the page unfolds and everyone sees the mashup you made together.
 
-TWO WAYS TO PLAY
-• Send around: everyone draws on their own phone, whenever they're free. Start a drawing, share the invite code and take turns. Friends without the app can join from a web browser.
+THREE WAYS TO PLAY
+• Play now: jump into a drawing with other MadPix players. No code, no waiting: it's usually your turn right away.
+• Send around: draw with friends, each on your own phone, whenever you're free. Share the invite code and take turns. Friends without the app can join from a web browser.
 • Pass around: one phone, passed around the room. Good for parties, road trips and waiting rooms.
 
 FEATURES
 • 2 to 4 artists per drawing
 • An optional "inspo" word, the same for everyone, if you want a theme
-• Simple brushes, colors, eraser, undo and redo
+• Simple brushes, 16 colors, eraser, undo and redo
+• Watch the finished page unfold and redraw itself, line by line
+• React to finished drawings with emojis and see what the other artists thought
+• Star your favorites in the gallery, and hide the ones you'd rather not see
+• Get a notification when it's your turn
 • Save or share finished drawings as an image
 • No account, no sign-in, no ads
 
 PRIVACY
 MadPix doesn't ask for your name, email or phone number. Pass around drawings never leave your phone. Send around keeps only what it needs to pass drawings between friends, and you can delete it from the app anytime.
 
-Be kind: hateful, sexual or violent drawings and names aren't allowed, and anyone in a drawing can report it.
+Be kind: hateful, sexual or violent drawings and names aren't allowed. Anyone in a drawing can report it or block an artist.
 ```
 
 **Graphics**
@@ -157,3 +162,53 @@ Not collected, so leave unticked:
 
 **No.** The app doesn't use the advertising ID, and none of its libraries add the `AD_ID`
 permission.
+
+## Applying for production access
+
+Play Console → Dashboard → **Apply for production**. It unlocks once at least 12 testers have
+been opted in to the closed test for 14 days in a row. Google asks about the closed test, the app,
+and whether it's ready, then reviews the answers (usually within 7 days). The wording of the
+questions changes now and then; match these drafts to what the form asks.
+
+Fill in the parts in [brackets] before pasting. Keep every answer true: Google can reject an
+application that overstates how much testing happened.
+
+**How easy was it to recruit testers?** [Pick honestly: e.g. "Neither easy nor difficult".]
+
+**Describe the engagement you received from testers.**
+
+```
+[N] testers on a range of Android phones, including a Samsung Galaxy Z Fold. Testers played all three modes: Play now with other testers, Send around with friends using invite codes, and Pass around on one phone. They drew together over [N] weeks and sent feedback as we went.
+```
+
+**Summarize the feedback and how you collected it.**
+
+```
+Feedback came [by text message / in person / in a group chat] while playing together. Main points: the 10% sliver of the previous strip was too little to continue lines from; drawings waiting on you were hard to find; some inspo words split badly into strips; and the layout was cramped on a Fold cover screen.
+```
+
+**Who is the intended audience?**
+
+```
+Teens and adults (13+) who want a quick, funny drawing game to play with friends, either on one phone passed around a room or each on their own phone.
+```
+
+**How does the app provide value to users?**
+
+```
+MadPix is a digital take on the folded-paper drawing game exquisite corpse. Each player draws one strip while seeing only a sliver of the one before, then the page unfolds into a surprise mashup. It needs no account, has no ads, and works offline for Pass around.
+```
+
+**How many installs do you expect in the first year?** [Pick the lowest range that fits, e.g. "0 – 10K".]
+
+**What changes did you make based on the closed test?**
+
+```
+We released three versions and several over-the-air updates during testing: a bigger sliver (10% to 15%), a "Your move" section on the home screen, turn and finished-drawing notifications, a rebuilt inspo word list, a layout fix for foldable cover screens, emoji reactions on finished drawings, 16 pen colors, and gallery favorites with a way to hide drawings. For safety we added blocking, reporting, a word filter for names, and admin moderation tools.
+```
+
+**How did you decide the app is ready for production?**
+
+```
+Testers finished drawings in every mode without crashes or lost turns, the reported layout issues are fixed and checked on the affected phones, the server has run on Fly.io throughout the test, and reporting, blocking and in-app data deletion all work. Over-the-air updates let us ship fixes quickly after launch.
+```
